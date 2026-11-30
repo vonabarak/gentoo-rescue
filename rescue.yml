@@ -1,5 +1,7 @@
 vars:
   image_if_exists: update
+  rescue_tmpfs: 'false'
+  bake_ram: '32G'
   cache_dir: /data/corvus-cache
   USEPKG: 'true'
   GETBINPKG: 'true'
@@ -10,11 +12,11 @@ pipeline:
     - name: gentoo-rescue-bake
       hidden: true
       cpuCount: 8
-      ram: 32G
+      ram: '{{ bake_ram }}'
       cloudInit: true
       guestAgent: true
       startupTimeoutSec: 1200
-      description: Gentoo rescue builder with RAM for the tmpfs staging tree
+      description: Gentoo rescue image builder
       sharedDirs:
       - path: '{{ cache_dir }}'
         tag: corvus-cache
@@ -53,6 +55,7 @@ pipeline:
         PORTAGE_KEYSERVER: '{{ portage_keyserver }}'
         IMAGE_LIBC: glibc
         IMAGE_INIT: systemd
+        RESCUE_TMPFS: '{{ rescue_tmpfs }}'
         IMAGE_ROOT: /mnt/sysroot
         TARGET_DISK: /dev/vdb
         RESCUE_MEDIA: /mnt/rescue-media

@@ -25,6 +25,15 @@ use Bash, jq, and curl. The Corvus host needs the `corvus` network, registered
 `ovmf-code` and `ovmf-vars` images, and a writable `GENTOO_CACHE_DIR` for
 virtiofs. Use `PYTHON=/absolute/path/to/python` to select the interpreter.
 
+The package installation root defaults to a directory at `/mnt/sysroot`
+on the bake VM's system disk. Allow free space there for the uncompressed
+installation and build scratch files. Use `make build RESCUE_TMPFS=true`
+to stage the installation in a 16 GiB tmpfs. The bake VM defaults to 32 GiB
+of RAM. Use `make build BAKE_RAM=16G` to request a smaller disk-backed builder.
+Memory needs depend on which packages and kernel artifacts are cached.
+For direct `crv build` calls, the corresponding variables are `rescue_tmpfs`
+and `bake_ram`.
+
 The build reports the compressed root filesystem size and available ext4 space.
 First writable boot expands storage to the USB stick's capacity.
 
@@ -131,10 +140,9 @@ filesystem. It retries filesystem growth on later boots, including after partial
 growth. Failures do not prevent home fallback or console login. Other disks are
 never selected for expansion. Read-only media skip expansion and persistent home.
 
-The bake template has **32 GiB RAM and 8 CPUs**. Installation happens entirely in
-a **16 GiB tmpfs** at `/mnt/sysroot`, followed by XZ SquashFS compression
-(1 MiB blocks, 2 GiB compressor memory limit). No staging system is written
-to the target ext4 partition. The runtime image needs much less memory.
+The bake template uses 8 CPUs. The build compresses the staging tree with
+XZ SquashFS (1 MiB blocks, 2 GiB compressor memory limit) and writes the
+result to the target ext4 partition.
 
 Local consoles log in automatically as root; the root password is locked. Use
 only where unrestricted local root access is appropriate. SSH starts automatically;
@@ -333,7 +341,7 @@ different filesystem UUID, ESP hash and existing home files; payload checksums
 and an offline ext4 check passed afterward. The updated disk booted through BIOS
 and read-only UEFI/USB with 2 GiB RAM.
 
-For each release, build through the real recipe and check tmpfs capacity and bake
+For each release, build through the real recipe and check staging capacity and bake
 memory. Boot BIOS and UEFI with virtio, SATA, NVMe and USB storage. Verify squashfs
 is read-only, `/` is writable OverlayFS, `/root` is the ext4 partition root,
 the ESP stays unmounted, `/etc` changes vanish and home persists. Boot whole-media

@@ -21,13 +21,13 @@ from rescue_stages import (
 )
 
 
-def build_recipe(settings: Settings) -> ImageRecipe:
-    """Compose the RAM-staged removable rescue disk build."""
+def build_recipe(settings: Settings, *, use_tmpfs: bool = False) -> ImageRecipe:
+    """Compose the removable rescue disk build."""
     return ImageRecipe(
         [
             WorkspaceStage(settings),
             RescueRepositoryStage(settings),
-            RescueDiskStage(settings),
+            RescueDiskStage(settings, use_tmpfs=use_tmpfs),
             ChrootEnvironmentStage(settings),
             RescuePackagesStage(settings),
             RescueRuntimeStage(settings),
@@ -51,7 +51,7 @@ if __name__ == "__main__":
     )
     context = BuildContext(Path(os.environ.get("IMAGE_ROOT", "/mnt/sysroot")).resolve())
     manager = BuildManager()
-    recipe = build_recipe(settings)
+    recipe = build_recipe(settings, use_tmpfs=os.environ.get("RESCUE_TMPFS") == "true")
     if os.environ.get("IMAGE_BUILD_PLAN") == "1":
         print("\n".join(manager.plan(recipe, context)))
     else:

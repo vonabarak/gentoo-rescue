@@ -1,6 +1,8 @@
 CORVUS_SHARE_DIR ?= /usr/share/corvus
 PYTHON ?= python3
 IMAGE_POLICY ?= update
+RESCUE_TMPFS ?= false
+BAKE_RAM ?= 32G
 GENTOO_CACHE_DIR ?= /data/corvus-cache
 USEPKG ?= true
 GETBINPKG ?= true
@@ -16,7 +18,8 @@ GENTOO_BUILDER := gentoo-glibc-systemd-builder-cloudinit
 OUTPUTS := disk:gentoo-rescue template:gentoo-rescue-bake template:gentoo-rescue
 IMAGE_CHECK := $(CORVUS_SHARE_DIR)/yaml/check-images.sh
 BUILD_ARGS := --var cache_dir="$(GENTOO_CACHE_DIR)" --var USEPKG="$(USEPKG)" \
-	--var GETBINPKG="$(GETBINPKG)" --var portage_keyserver="$(GENTOO_KEYSERVER)"
+	--var GETBINPKG="$(GETBINPKG)" --var portage_keyserver="$(GENTOO_KEYSERVER)" \
+	--var rescue_tmpfs="$(RESCUE_TMPFS)" --var bake_ram="$(BAKE_RAM)"
 
 define ensure-image
 	+@status=0; bash "$(IMAGE_CHECK)" "disk:$(1):latest" || status=$$?; \
@@ -66,7 +69,7 @@ bundle:
 	"$(PYTHON)" -m corvus_image_builder.bundle build.py build.pyz --include-module rescue_stages.py
 
 plan: bundle
-	IMAGE_BUILD_PLAN=1 "$(PYTHON)" -I build.pyz
+	RESCUE_TMPFS="$(RESCUE_TMPFS)" IMAGE_BUILD_PLAN=1 "$(PYTHON)" -I build.pyz
 
 export:
 	$(call ensure-image,$(GENTOO_BUILDER))

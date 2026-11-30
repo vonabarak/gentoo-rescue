@@ -282,3 +282,26 @@ def test_recipe_matches_installed_schema():
     Draft7Validator(schema).validate(
         yaml.safe_load((RECIPE / "rescue.yml").read_text())
     )
+
+
+@pytest.mark.parametrize("use_tmpfs", [False, True])
+def test_rescue_disk_mounts(tmp_path: Path, rescue: ModuleType, use_tmpfs: bool) -> None:
+    root = tmp_path / "sysroot"
+    root.mkdir()
+    context = BuildContext(root)
+    stage = rescue.RescueDiskStage(
+        Settings(Path("/dev/vdb"), tmp_path, None), use_tmpfs=use_tmpfs
+    )
+
+    with patch.object(stage, "command_string"), patch.object(stage, "command") as run:
+        stage.execute(context)
+
+    expected = []
+    if use_tmpfs:
+        expected.append(("mount", "-t", "tmpfs", "-o", "size=16G,mode=0755", "tmpfs", str(root)))
+    expected.extend([
+        ("mount", "/dev/vdb3", str(root / ".rescue-media")),
+        ("mount", "/dev/vdb2", str(root / ".rescue-esp")),
+    ])
+    assert [call.args[1:] for call in run.call_args_list] == expected
+    assert (root / "boot").is_dir()

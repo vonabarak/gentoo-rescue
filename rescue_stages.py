@@ -1,4 +1,4 @@
-"""Build removable rescue media from a RAM-backed Gentoo installation."""
+"""Build removable rescue media from a staged Gentoo installation."""
 
 import hashlib
 import json
@@ -12,7 +12,7 @@ from pathlib import Path
 from corvus_image_builder.core import BuildContext
 from corvus_image_builder.gentoo._files import link, remove, write
 from corvus_image_builder.gentoo._validation import validate_disk, validate_kernel
-from corvus_image_builder.gentoo.base import GentooStage
+from corvus_image_builder.gentoo.base import GentooStage, Settings
 from corvus_image_builder.gentoo.finalize import FinalizeStage
 from corvus_image_builder.gentoo.mounts import Mounts
 from corvus_image_builder.gentoo.packages import GlibcPackageInstallStage
@@ -186,10 +186,14 @@ class RescueRepositoryStage(RepositoryStage):
 
 
 class RescueDiskStage(GentooStage):
-    """Partition media separately from the tmpfs installation root."""
+    """Partition media separately from the installation root."""
 
     requires = frozenset({"repository"})
     produces = frozenset({"disk", "media", "esp"})
+
+    def __init__(self, settings: Settings, *, use_tmpfs: bool = False) -> None:
+        super().__init__(settings)
+        self.use_tmpfs = use_tmpfs
 
     def validate(self, context: BuildContext) -> None:
         validate_disk(self.settings.disk)
@@ -232,7 +236,10 @@ class RescueDiskStage(GentooStage):
             context, f"mkfs.ext4 -F -m 0 -L rescue-data {media_partition}"
         )
         mounts = Mounts(self, context)
-        mounts.mount(context.root, "-t", "tmpfs", "-o", "size=16G,mode=0755", "tmpfs")
+        if self.use_tmpfs:
+            mounts.mount(
+                context.root, "-t", "tmpfs", "-o", "size=16G,mode=0755", "tmpfs"
+            )
         (context.root / "boot").mkdir()
         # Media lives beneath the staging root, but outside its packed filesystem view.
         media, esp = context.root / ".rescue-media", context.root / ".rescue-esp"
@@ -642,7 +649,7 @@ class RescueCleanupStage(FinalizeStage):
 
 
 class RescuePackStage(GentooStage):
-    """Compress the cleaned RAM root and checksum the three boot payloads."""
+    """Compress the cleaned staging root and checksum the three boot payloads."""
 
     requires = frozenset({"clean-root", "media"})
     produces = frozenset({"payload"})
