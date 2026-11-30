@@ -9,15 +9,14 @@ import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
-from corvus_image_builder.core import BuildContext
-from corvus_image_builder.gentoo._files import link, remove, write
-from corvus_image_builder.gentoo._validation import validate_disk, validate_kernel
-from corvus_image_builder.gentoo.base import GentooStage, Settings
-from corvus_image_builder.gentoo.finalize import FinalizeStage
-from corvus_image_builder.gentoo.mounts import Mounts
-from corvus_image_builder.gentoo.packages import GlibcPackageInstallStage
-from corvus_image_builder.gentoo.repository import RepositoryStage
-from corvus_image_builder.portage import InstallRequest, PortageBackend
+from imgkiln.core import BuildContext
+from imgkiln.gentoo import link, remove, validate_disk, validate_kernel, write
+from imgkiln.gentoo.base import GentooStage, Settings
+from imgkiln.gentoo.finalize import FinalizeStage
+from imgkiln.gentoo.mounts import Mounts
+from imgkiln.gentoo.packages import GlibcPackageInstallStage
+from imgkiln.gentoo.repository import RepositoryStage
+from imgkiln.portage import InstallRequest, PortageBackend
 
 GCC_RUNTIME = (
     "libgcc_s.so.1",
@@ -78,6 +77,7 @@ ATOMS = (
     "app-misc/tmux",
     "sys-fs/ncdu",
     "app-arch/tar",
+    "app-arch/7zip",
     "app-arch/rar",
     "app-arch/xz-utils",
     "app-arch/zstd",

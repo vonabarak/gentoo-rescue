@@ -11,9 +11,9 @@ from unittest.mock import Mock, patch
 
 import pytest
 import yaml
-from corvus_image_builder.core import BuildContext, BuildManager, CommandRunner
-from corvus_image_builder.gentoo import Settings
-from corvus_image_builder.gentoo.packages import GlibcPackageInstallStage
+from imgkiln.core import BuildContext, BuildManager, CommandRunner
+from imgkiln.gentoo import Settings
+from imgkiln.gentoo.packages import GlibcPackageInstallStage
 
 RECIPE = Path(__file__).resolve().parents[1]
 

@@ -17,13 +17,20 @@ make check
 ```
 
 Install [Corvus](https://github.com/vonabarak/corvus) with the Python client
-and image builder, and use a Python environment with that distribution installed. The Gentoo ebuild enables
-these modules with the `python` USE flag. For a binary release, install the
-bundled wheel, put `crv` on PATH, and set `CORVUS_SHARE_DIR` to the extracted
-release root. The default is `/usr/share/corvus`. The dependency recipes also
-use Bash, jq, and curl. The Corvus host needs the `corvus` network, registered
-`ovmf-code` and `ovmf-vars` images, and a writable `GENTOO_CACHE_DIR` for
-virtiofs. Use `PYTHON=/absolute/path/to/python` to select the interpreter.
+and use the same Python environment for the development requirements:
+
+```sh
+python -m pip install -r requirements-dev.txt
+```
+
+On Gentoo, `dev-python/imgkiln` also provides the builder for system Python.
+Put `crv` on PATH and point `CORVUS_SHARE_DIR` at a Corvus recipe tree that uses
+Imgkiln. The default is `/usr/share/corvus`. For a binary release, use the
+extracted release root and install the bundled Corvus wheel.
+The dependency recipes also use Bash, jq, and curl. The Corvus host needs the
+`corvus` network, registered `ovmf-code` and `ovmf-vars` images, and a writable
+`GENTOO_CACHE_DIR` for virtiofs. Use `PYTHON=/absolute/path/to/python` to select
+the interpreter.
 
 The package installation root defaults to a directory at `/mnt/sysroot`
 on the bake VM's system disk. Allow free space there for the uncompressed
@@ -321,10 +328,10 @@ make test
 make test-integration
 ```
 
-Install pytest and jsonschema in the selected Python environment. The integration
-tests use the exporter connection settings and boot disposable UEFI VMs from
-`gentoo-rescue:latest`. Set `RESCUE_IMAGE` to test a different registered image
-or version.
+Install the development requirements in the selected Python environment. The
+integration tests use the exporter connection settings and boot disposable UEFI
+VMs from `gentoo-rescue:latest`. Set `RESCUE_IMAGE` to test a different registered
+image or version.
 
 The runtime regression checks simulate healthy, absent, read-only, full,
 inode-exhausted and I/O-failing storage, plus failed binds/remounts/unmounts.

@@ -66,7 +66,7 @@ cache-clean:
 	@:
 
 bundle:
-	"$(PYTHON)" -m corvus_image_builder.bundle build.py build.pyz --include-module rescue_stages.py
+	"$(PYTHON)" -m imgkiln.bundle build.py build.pyz --include-module rescue_stages.py
 
 plan: bundle
 	RESCUE_TMPFS="$(RESCUE_TMPFS)" IMAGE_BUILD_PLAN=1 "$(PYTHON)" -I build.pyz

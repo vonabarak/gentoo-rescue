@@ -6,7 +6,7 @@ This repository builds a bootable Gentoo rescue USB image using installed Corvus
 
 - `rescue.yml` defines the Corvus build pipeline and VM templates.
 - `build.py` composes the image recipe. `rescue_stages.py` implements the
-  rescue-specific stages on top of `corvus_image_builder`.
+  rescue-specific stages on top of `imgkiln`.
 - `assets/grub/` holds the menu template. `assets/root/` mirrors paths in
   the target filesystem, including dracut hooks and systemd configuration.
 - `export.py` exports verified payloads. `write_usb.py` and `update_usb.py`
@@ -14,8 +14,8 @@ This repository builds a bootable Gentoo rescue USB image using installed Corvus
 
 ## Build conventions
 
-- Use the installed Corvus Python client and image builder. The Makefile
-  accepts `PYTHON` and `CORVUS_SHARE_DIR` overrides.
+- Use the installed Corvus Python client and the Imgkiln development dependency.
+  The Makefile accepts `PYTHON` and `CORVUS_SHARE_DIR` overrides.
 - Reuse the registered `gentoo-glibc-systemd-builder-cloudinit:latest`.
   Invoke the installed Corvus YAML recipe only when that dependency is missing.
   Keep dependency preparation separate from rescue image publication.
