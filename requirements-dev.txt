@@ -1,4 +1,4 @@
-imgkiln @ https://github.com/vonabarak/imgkiln/releases/download/v0.1.0/imgkiln-0.1.0.tar.gz#sha256=269647707c2e1baeec0612a5ea0770f2a046a4e200e23e5f4060a27c40d13269
+-e ../imgkiln
 pytest>=8
 PyYAML>=6
 jsonschema>=4.18

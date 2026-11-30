@@ -17,7 +17,8 @@ make check
 ```
 
 Install [Corvus](https://github.com/vonabarak/corvus) with the Python client
-and use the same Python environment for the development requirements:
+and use the same Python environment for the development requirements.
+Place the Imgkiln checkout at `../imgkiln` and run this from the rescue checkout:
 
 ```sh
 python -m pip install -r requirements-dev.txt
@@ -47,11 +48,13 @@ First writable boot expands storage to the USB stick's capacity.
 Rescue builds reuse the registered `gentoo-glibc-systemd-builder-cloudinit:latest`
 image. If it is missing, the Makefile runs Corvus’s installed YAML recipes to
 create it. Rescue builds default to `IMAGE_POLICY=update`, skipping publication
-when the rescue recipe is unchanged. When a build runs, it synchronizes the Gentoo Portage tree and
-selects current unmasked **stable amd64** packages with the stable systemd profile.
+when the rescue recipe is unchanged. Builds use the verified Gentoo tree under
+`GENTOO_CACHE_DIR/portage` and refresh it when it is missing, unusable, or older
+than 24 hours. Package selection uses the unmasked **stable amd64** packages
+from that tree with the stable systemd profile.
 Publication creates a new version and moves `latest`, preserving existing versions
 and users. Remote Portage changes alone do not trigger a build; use
-`IMAGE_POLICY=overwrite` to force a refresh. Explicit policy overrides still work.
+`IMAGE_POLICY=overwrite` to force an image build. Explicit policy overrides still work.
 `make ensure` fills missing rescue outputs. `make rebuild` forces publication
 of the rescue image using the registered builder, creating the builder only
 if it is missing. Compatible package caches speed up installation; packages

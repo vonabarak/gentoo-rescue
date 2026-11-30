@@ -15,7 +15,7 @@ from imgkiln.gentoo.base import GentooStage, Settings
 from imgkiln.gentoo.finalize import FinalizeStage
 from imgkiln.gentoo.mounts import Mounts
 from imgkiln.gentoo.packages import GlibcPackageInstallStage
-from imgkiln.gentoo.repository import RepositoryStage
+from imgkiln.gentoo.repository import CachedRepositoryStage
 from imgkiln.portage import InstallRequest, PortageBackend
 
 GCC_RUNTIME = (
@@ -150,8 +150,8 @@ def install_portage_policy(root: Path) -> None:
     install_asset("portage/package.use", root / "etc/portage/package.use/zz-rescue")
 
 
-class RescueRepositoryStage(RepositoryStage):
-    """Sync verified repositories and select stable generic rescue packages."""
+class RescueRepositoryStage(CachedRepositoryStage):
+    """Reuse the verified Gentoo tree and select stable generic rescue packages."""
 
     def validate(self, context: BuildContext) -> None:
         super().validate(context)
