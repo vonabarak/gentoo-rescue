@@ -86,7 +86,7 @@ def test_export(
         assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == expected
 
     client.disks.get.assert_called_once_with("gentoo-rescue:latest")
-    client.templates.get.assert_called_once_with("gentoo-musl-openrc-headless")
+    client.templates.get.assert_called_once_with("gentoo-glibc-systemd-headless")
     assert template.instantiate.call_args.kwargs == {"node": "first"}
     assert [call[0] for call in vm.method_calls][:2] == ["attach_disk", "start"]
     vm.attach_disk.assert_called_once_with(42, interface="virtio", read_only=True)

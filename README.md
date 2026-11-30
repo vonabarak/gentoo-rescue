@@ -213,7 +213,7 @@ Set `CORVUS_SOCKET` for a Unix socket or `CORVUS_HOST` and `CORVUS_PORT` for
 TCP. TCP uses the Python client's default TLS configuration.
 
 The first Corvus node must have the published `gentoo-rescue:latest` image
-and be able to instantiate the `gentoo-musl-openrc-headless` template.
+and be able to instantiate the `gentoo-glibc-systemd-headless` template.
 The exporter attaches the rescue image read-only to a temporary VM, downloads
 the boot files and the package inventory when present, verifies the boot
 payload checksums, and deletes the VM. It writes the files to

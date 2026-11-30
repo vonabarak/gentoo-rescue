@@ -16,7 +16,7 @@ from corvus_client import Client, CorvusError, GuestAgentError, InvalidTransitio
 from corvus_client._sync.vm import SyncVm
 
 IMAGE = "gentoo-rescue:latest"
-TEMPLATE = "gentoo-musl-openrc-headless"
+TEMPLATE = "gentoo-glibc-systemd-headless"
 PAYLOADS = ("vmlinuz", "initramfs.img", "root.squashfs")
 INVENTORY = "packages.txt"
 MANIFEST = "SHA256SUMS"
