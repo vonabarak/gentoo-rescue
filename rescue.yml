@@ -21,7 +21,7 @@ pipeline:
       - path: '{{ cache_dir }}'
         tag: corvus-cache
       drives:
-      - diskImage: gentoo-glibc-systemd-builder-cloudinit:latest
+      - diskImage: gentoo-glibc-systemd-builder:latest
         interface: virtio
         strategy: overlay
         cacheType: writeback
