@@ -232,7 +232,7 @@ install_update() {
 main() {
     local runtime_dir=$1
     shift
-    local yes=0 base=https://gentoo-rescue.v7k.me
+    local yes=0 base=https://gentoo-rescue.v7k.me/gentoo-rescue/latest
     local usage='Usage: rescue-update [-y|--yes] [--source HTTPS_URL]'
     while (( $# )); do
         case "$1" in

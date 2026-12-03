@@ -7,7 +7,10 @@ import subprocess
 import pytest
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "assets/root/usr/local/sbin/rescue-update"
+SCRIPT = (
+    Path(__file__).resolve().parents[1]
+    / "recipes/gentoo-rescue/assets/root/usr/local/sbin/rescue-update"
+)
 PAYLOADS = ("vmlinuz", "initramfs.img", "root.squashfs")
 
 # Substitute the network and mount operations. File validation and installation
@@ -171,7 +174,7 @@ def test_interactive_confirmation(release, tmp_path, answer, install, inventorie
 @pytest.mark.parametrize(
     "args, base",
     [
-        (("--yes",), "https://gentoo-rescue.v7k.me"),
+        (("--yes",), "https://gentoo-rescue.v7k.me/gentoo-rescue/latest"),
         (("--source", "https://mirror.example.org/rescue/", "--yes"),
          "https://mirror.example.org/rescue"),
     ],

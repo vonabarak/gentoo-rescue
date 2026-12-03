@@ -1,0 +1,53 @@
+vars:
+  portage_keyserver: hkps://keys.gentoo.org
+  image_if_exists: update
+  cache_dir: /data/corvus-cache
+  USEPKG: 'true'
+  GETBINPKG: 'true'
+pipeline:
+- apply:
+    templates:
+    - name: gentoo-musl-openrc-builder-seed-bake
+      hidden: true
+      headless: true
+      cpuCount: 8
+      ram: 16G
+      cloudInit: true
+      guestAgent: true
+      startupTimeoutSec: 1200
+      sharedDirs:
+      - path: '{{ cache_dir }}'
+        tag: corvus-cache
+      drives:
+      - diskImage: gentoo-musl-openrc-headless-cloudinit:latest
+        interface: virtio
+        strategy: overlay
+        size: 40G
+        cacheType: writeback
+        discard: true
+      networkInterfaces:
+      - network: corvus
+- build:
+    name: gentoo-musl-openrc-builder
+    description: Native Gentoo musl-openrc builder
+    template: gentoo-musl-openrc-builder-seed-bake
+    strategy: overlay
+    target:
+      ifExists: '{{ image_if_exists }}'
+      format: qcow2
+      path: BaseImages/Gentoo/
+      compact: true
+    shellDefaults:
+      env:
+        USEPKG: '{{ USEPKG }}'
+        GETBINPKG: '{{ GETBINPKG }}'
+        PORTAGE_KEYSERVER: '{{ portage_keyserver }}'
+    provisioners:
+    - file:
+        from: ./build.pyz
+        to: /run/build.pyz
+        mode: '0644'
+    - shell:
+        inline: python3 /run/build.pyz
+        timeoutSec: 28800
+    cleanup: onSuccess

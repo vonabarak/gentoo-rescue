@@ -1,14 +1,16 @@
 """Exercise preparation and publishing without a live server."""
 
 import hashlib
+import re
 import shlex
+import shutil
 import subprocess
 from contextlib import nullcontext
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-
 import upload
 
 
@@ -16,7 +18,9 @@ def test_prepare_pins_image_and_hashes_staged_bytes(tmp_path, monkeypatch):
     source = b"raw disk"
     client, node, disk, placement = object(), object(), object(), object()
     lookup = Mock(side_effect=[(node, disk, placement), AssertionError("latest moved")])
-    open_image = Mock(return_value=nullcontext((tmp_path / "corvus.raw", BytesIO(source))))
+    open_image = Mock(
+        return_value=nullcontext((tmp_path / "corvus.raw", BytesIO(source)))
+    )
     export = Mock()
     monkeypatch.setattr(upload, "connect", lambda: nullcontext(client))
     monkeypatch.setattr(upload, "resolve_image", lookup)
@@ -27,7 +31,9 @@ def test_prepare_pins_image_and_hashes_staged_bytes(tmp_path, monkeypatch):
 
     lookup.assert_called_once_with(client)
     open_image.assert_called_once_with(node, disk, placement)
-    export.assert_called_once_with(client, tmp_path, node, disk, progress=upload.report, require_inventory=True)
+    export.assert_called_once_with(
+        client, tmp_path, node, disk, progress=upload.report, require_inventory=True
+    )
     assert path == tmp_path / "corvus.raw"
     assert (tmp_path / upload.RAW_MANIFEST).read_text() == (
         f"{hashlib.sha256(source).hexdigest()}  {upload.RAW}\n"
@@ -45,19 +51,26 @@ def test_transfer(tmp_path, monkeypatch, capsys, fail):
 
     if fail:
         with pytest.raises(subprocess.CalledProcessError):
-            upload.transfer(tmp_path, path)
+            upload.transfer(tmp_path, path, upload.PUBLIC)
         assert scp.call_count == 1
     else:
-        upload.transfer(tmp_path, path)
+        upload.transfer(tmp_path, path, upload.PUBLIC)
         assert [shlex.split(call.args[0][3])[-1] for call in scp.call_args_list] == [
             f"{upload.HOST}:{upload.PUBLIC}/{name}"
-            for name in (upload.RAW, *upload.PAYLOADS, upload.INVENTORY, *upload.MANIFESTS)
+            for name in (
+                upload.RAW,
+                *upload.PAYLOADS,
+                upload.INVENTORY,
+                *upload.MANIFESTS,
+            )
         ]
     assert "50%\n 100%\n" in capsys.readouterr().out
     assert shlex.split(scp.call_args_list[0].args[0][3])[:2] == ["scp", str(path)]
 
 
-@pytest.mark.parametrize("status,body", [("200", b"fresh"), ("200", b"stale"), ("404", b"")])
+@pytest.mark.parametrize(
+    "status,body", [("200", b"fresh"), ("200", b"stale"), ("404", b"")]
+)
 def test_verify_public(tmp_path, monkeypatch, status, body):
     for name in (upload.INVENTORY, *upload.MANIFESTS):
         (tmp_path / name).write_bytes(b"fresh")
@@ -73,32 +86,28 @@ def test_verify_public(tmp_path, monkeypatch, status, body):
             upload.verify_public(tmp_path)
 
 
-
-def test_transfer_relays_terminal_meter_to_captured_output(tmp_path, monkeypatch, capsys):
+def test_transfer_relays_terminal_meter_to_captured_output(
+    tmp_path, monkeypatch, capsys
+):
     fake_scp = tmp_path / "scp"
     fake_scp.write_text(
-        "#!/bin/sh\n"
-        "test -t 1 || exit 1\n"
-        "printf '\\r 25%%\\r 100%%\\n'\n"
+        "#!/bin/sh\ntest -t 1 || exit 1\nprintf '\\r 25%%\\r 100%%\\n'\n"
     )
     fake_scp.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
-    monkeypatch.setattr(upload, "RELEASE", (upload.RAW,))
 
-    upload.transfer(tmp_path, tmp_path / "corvus.raw")
+    upload.transfer(tmp_path, tmp_path / "corvus.raw", upload.PUBLIC, (upload.RAW,))
 
     assert "25%\n 100%\n" in capsys.readouterr().out
 
 
-
 def test_transfer_preserves_native_terminal_output(tmp_path, monkeypatch):
     monkeypatch.setattr(upload.sys.stdout, "isatty", lambda: True)
-    monkeypatch.setattr(upload, "RELEASE", (upload.RAW,))
     run = Mock()
     monkeypatch.setattr(upload.subprocess, "run", run)
     path = tmp_path / "corvus.raw"
 
-    upload.transfer(tmp_path, path)
+    upload.transfer(tmp_path, path, upload.PUBLIC, (upload.RAW,))
 
     run.assert_called_once_with(
         ["scp", str(path), f"{upload.HOST}:{upload.PUBLIC}/{upload.RAW}"],
@@ -106,15 +115,46 @@ def test_transfer_preserves_native_terminal_output(tmp_path, monkeypatch):
     )
 
 
-def test_sets_public_permissions(monkeypatch):
-    run = Mock()
-    monkeypatch.setattr(upload.subprocess, "run", run)
+def test_publish_retains_one_release(tmp_path, monkeypatch):
+    monkeypatch.setattr(upload, "PUBLIC", str(tmp_path / "public"))
+    work = tmp_path / "work"
+    work.mkdir()
+    path = work / "source"
+    artifact = "disk.qcow2"
+    manifest = artifact + ".sha256"
 
-    upload.set_public_permissions()
+    def remote(script, *args):
+        return (
+            subprocess.check_output(
+                ["bash", "-se", "--", *map(str, args)], input=script.encode()
+            )
+            .decode()
+            .strip()
+        )
 
-    command = run.call_args.args[0]
-    assert command[:2] == ["ssh", upload.HOST]
-    assert shlex.split(command[2]) == [
-        "chmod", "0644", "--", *(f"{upload.PUBLIC}/{name}" for name in upload.RELEASE)
-    ]
-    assert run.call_args.kwargs == {"check": True}
+    def transfer(work, source, stage, files):
+        shutil.copyfile(source, Path(stage) / files[0])
+        shutil.copyfile(work / files[1], Path(stage) / files[1])
+
+    monkeypatch.setattr(upload, "remote", remote)
+    monkeypatch.setattr(upload, "transfer", transfer)
+    directory = Path(upload.PUBLIC) / "image"
+    for content in (b"first", b"second"):
+        path.write_bytes(content)
+        digest = hashlib.sha256(content).hexdigest()
+        (work / manifest).write_text(f"{digest}  {artifact}\n")
+        upload.publish(work, path, "image", (artifact, manifest), (manifest,))
+        active = (directory / "latest").resolve()
+        assert re.fullmatch(r"[0-9]{8}T[0-9]{12}Z", active.name)
+        assert (active / artifact).read_bytes() == content
+        assert set(directory.iterdir()) == {
+            active,
+            directory / "latest",
+            directory / ".publish.lock",
+        }
+
+    path.write_bytes(b"corrupt")
+    with pytest.raises(subprocess.CalledProcessError):
+        upload.publish(work, path, "image", (artifact, manifest), (manifest,))
+    assert (directory / "latest").resolve() == active
+    assert (active / artifact).read_bytes() == b"second"

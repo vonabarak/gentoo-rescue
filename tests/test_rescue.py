@@ -15,7 +15,7 @@ from imgkiln.core import BuildContext, BuildManager, CommandRunner
 from imgkiln.gentoo import Settings
 from imgkiln.gentoo.packages import GlibcPackageInstallStage
 
-RECIPE = Path(__file__).resolve().parents[1]
+RECIPE = Path(__file__).resolve().parents[1] / "recipes/gentoo-rescue"
 
 
 @pytest.fixture

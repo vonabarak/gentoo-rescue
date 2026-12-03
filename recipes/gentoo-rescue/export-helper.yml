@@ -1,0 +1,13 @@
+templates:
+- name: gentoo-rescue-export
+  hidden: true
+  headless: true
+  guestAgent: true
+  cpuCount: 2
+  ram: 2G
+  drives:
+  - diskImage: gentoo-glibc-systemd-headless:latest
+    interface: virtio
+    strategy: overlay
+  networkInterfaces:
+  - network: corvus

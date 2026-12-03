@@ -10,7 +10,7 @@ import pytest
 from corvus_client import GuestAgentError
 from corvus_client.types import GuestExecResult
 
-EXPORT = runpy.run_path(str(Path(__file__).resolve().parents[1] / "export.py"))
+EXPORT = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/export.py"))
 
 
 @pytest.fixture
@@ -86,7 +86,7 @@ def test_export(
         assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == expected
 
     client.disks.get.assert_called_once_with("gentoo-rescue:latest")
-    client.templates.get.assert_called_once_with("gentoo-glibc-systemd-headless")
+    client.templates.get.assert_called_once_with("gentoo-rescue-export")
     assert template.instantiate.call_args.kwargs == {"node": "first"}
     assert [call[0] for call in vm.method_calls][:2] == ["attach_disk", "start"]
     vm.attach_disk.assert_called_once_with(42, interface="virtio", read_only=True)

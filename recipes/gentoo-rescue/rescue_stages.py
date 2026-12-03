@@ -301,7 +301,14 @@ class RescuePackagesStage(GlibcPackageInstallStage):
     def execute(self, context: BuildContext) -> None:
         self.packages(
             context,
-            ("sys-fs/squashfs-tools", "dev-libs/openssl", "dev-util/pahole"),
+            (
+                "sys-fs/squashfs-tools",
+                "dev-libs/openssl",
+                "dev-util/pahole",
+                # Samba generates its lexer and parser with the native tools.
+                "sys-devel/flex",
+                "sys-devel/bison",
+            ),
             native=True,
             noreplace=True,
         )
@@ -678,6 +685,8 @@ class RescuePackStage(GentooStage):
                 "1M",
                 "-mem",
                 "2G",
+                # Squashfs-tools 4.7.5 can race while checking duplicate fragments.
+                "-no-duplicates",
                 "-wildcards",
                 "-e",
                 "boot/*",

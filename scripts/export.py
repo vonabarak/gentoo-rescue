@@ -16,7 +16,7 @@ from corvus_client import Client, CorvusError, GuestAgentError, InvalidTransitio
 from corvus_client._sync.vm import SyncVm
 
 IMAGE = "gentoo-rescue:latest"
-TEMPLATE = "gentoo-glibc-systemd-headless"
+TEMPLATE = "gentoo-rescue-export"
 PAYLOADS = ("vmlinuz", "initramfs.img", "root.squashfs")
 INVENTORY = "packages.txt"
 MANIFEST = "SHA256SUMS"
@@ -100,17 +100,17 @@ def verify_payloads(work: Path) -> dict[str, bytes]:
     }
 
 
-def resolve_image(client: Client):
+def resolve_image(client: Client, selector: str = IMAGE):
     nodes = client.nodes.list()
     if not nodes:
         raise ValueError("No Corvus nodes are registered")
     node = nodes[0]
-    image = client.disks.get(IMAGE).show()
+    image = client.disks.get(selector).show()
     if image.ephemeral:
-        raise ValueError(f"{IMAGE} must be a persistent published image")
+        raise ValueError(f"{selector} must be a persistent published image")
     placement = next((p for p in image.placements if p.node.id == node.id), None)
     if placement is None:
-        raise ValueError(f"{IMAGE} has no placement on the first node, {node.name}")
+        raise ValueError(f"{selector} has no placement on the first node, {node.name}")
 
     return node, image, placement
 

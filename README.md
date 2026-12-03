@@ -2,8 +2,8 @@
 
 ## Downloads
 
-- Full USB image ([gentoo-rescue.raw](https://gentoo-rescue.v7k.me/gentoo-rescue.raw)) and its [SHA-256 checksum](https://gentoo-rescue.v7k.me/gentoo-rescue.raw.sha256)
-- Offline updates ([vmlinuz](https://gentoo-rescue.v7k.me/vmlinuz), [initramfs.img](https://gentoo-rescue.v7k.me/initramfs.img), and [root.squashfs](https://gentoo-rescue.v7k.me/root.squashfs)) and their [SHA256SUMS manifest](https://gentoo-rescue.v7k.me/SHA256SUMS)
+- Full USB image ([gentoo-rescue.raw](https://gentoo-rescue.v7k.me/gentoo-rescue/latest/gentoo-rescue.raw)) and its [SHA-256 checksum](https://gentoo-rescue.v7k.me/gentoo-rescue/latest/gentoo-rescue.raw.sha256)
+- Offline updates ([vmlinuz](https://gentoo-rescue.v7k.me/gentoo-rescue/latest/vmlinuz), [initramfs.img](https://gentoo-rescue.v7k.me/gentoo-rescue/latest/initramfs.img), and [root.squashfs](https://gentoo-rescue.v7k.me/gentoo-rescue/latest/root.squashfs)) and their [SHA256SUMS manifest](https://gentoo-rescue.v7k.me/gentoo-rescue/latest/SHA256SUMS)
 
 Browse all files in the [public download directory](https://gentoo-rescue.v7k.me/).
 
@@ -25,10 +25,10 @@ python -m pip install -r requirements-dev.txt
 ```
 
 On Gentoo, `dev-python/imgkiln` also provides the builder for system Python.
-Put `crv` on PATH and point `CORVUS_SHARE_DIR` at a Corvus recipe tree that uses
-Imgkiln. The default is `/usr/share/corvus`. For a binary release, use the
+Put `crv` on PATH and point `CORVUS_SHARE_DIR` at the shared Corvus files containing
+`yaml/check-images.sh`. The default is `/usr/share/corvus`. For a binary release, use the
 extracted release root and install the bundled Corvus wheel.
-The dependency recipes also use Bash, jq, and curl. The Corvus host needs the
+Dependency checks use Bash and jq. Publishing uses SSH, SCP, curl, and qemu-img. The Corvus host needs the
 `corvus` network, registered `ovmf-code` and `ovmf-vars` images, and a writable
 `GENTOO_CACHE_DIR` for virtiofs. Use `PYTHON=/absolute/path/to/python` to select
 the interpreter.
@@ -45,9 +45,10 @@ and `bake_ram`.
 The build reports the compressed root filesystem size and available ext4 space.
 First writable boot expands storage to the USB stick's capacity.
 
-Rescue builds reuse the registered `gentoo-glibc-systemd-builder-cloudinit:latest`
-image. If it is missing, the Makefile runs Corvus’s installed YAML recipes to
-create it. Rescue builds default to `IMAGE_POLICY=update`, skipping publication
+Rescue builds reuse the registered `gentoo-glibc-systemd-builder:latest`
+image. If it is missing, the Makefile builds it from a registered
+`gentoo-glibc-systemd-headless-cloudinit:latest` seed. Rescue builds default to
+`IMAGE_POLICY=update`, skipping publication
 when the rescue recipe is unchanged. Builds use the verified Gentoo tree under
 `GENTOO_CACHE_DIR/portage` and refresh it when it is missing, unusable, or older
 than 24 hours. Package selection uses the unmasked **stable amd64** packages
@@ -68,7 +69,7 @@ packages remain usable in the trusted shared cache.
 
 The registered glibc/systemd builder provides native tools and caches. Rescue
 builds the latest stable amd64 Gentoo sources in the 6.18 series using the full
-configuration in `assets/kernel/rescue-amd64.config`. It includes linux-firmware
+configuration in `recipes/gentoo-rescue/assets/kernel/rescue-amd64.config`. It includes linux-firmware
 and a generic, non-hostonly dracut initramfs. The recipe checks required hardware
 options, boot drivers, and SquashFS/OverlayFS support before publication.
 The configuration starts from Gentoo's 6.18 amd64 distribution kernel and
@@ -79,7 +80,7 @@ The build requires a Corvus Python package whose `KernelStage` accepts the
 the shared cache with filenames beginning with `gentoo-rescue-`. The filename
 includes the source version and the configuration SHA-256.
 
-`build.py` composes the stages in `rescue_stages.py` with the shared builder
+In `recipes/gentoo-rescue/`, `build.py` composes the stages in `rescue_stages.py` with the shared builder
 stages. The bundle includes the recipe-local module. The YAML uploads
 `assets/` as a directory. Files under `assets/root/` mirror their destinations
 in the target root filesystem. The other asset directories hold shared
@@ -223,7 +224,8 @@ Set `CORVUS_SOCKET` for a Unix socket or `CORVUS_HOST` and `CORVUS_PORT` for
 TCP. TCP uses the Python client's default TLS configuration.
 
 The first Corvus node must have the published `gentoo-rescue:latest` image
-and be able to instantiate the `gentoo-glibc-systemd-headless` template.
+and be able to instantiate the `gentoo-rescue-export` template.
+The Make target registers the helper using the plain glibc headless disk.
 The exporter attaches the rescue image read-only to a temporary VM, downloads
 the boot files and the package inventory when present, verifies the boot
 payload checksums, and deletes the VM. It writes the files to
@@ -240,13 +242,29 @@ The command writes the update files and image checksum to `OUTPUT_DIR`
 keeps SCP progress visible in captured logs.
 
 The configured SSH account on `gentoo-rescue.v7k.me` needs write access to
-`/var/www/public`. SCP directly replaces `gentoo-rescue.raw`, `vmlinuz`,
-`initramfs.img`, `root.squashfs`, `packages.txt`, `gentoo-rescue.raw.sha256`,
-and `SHA256SUMS`, with the checksum files copied last. An interrupted transfer can leave a
-partial public file. Rerun `make upload` to replace the complete set.
-The command sets the public files to mode `0644` and verifies the package
-inventory and both checksum files over HTTPS after copying. Rebuild older
-images to generate the inventory before uploading.
+`/var/www/public`. Uploads stage and verify the complete release before
+publishing it at `/<image>/<UTC datetime>/`. Each image has its own directory.
+After verification on the server, the publisher atomically switches the
+`latest` symlink and removes the previous timestamped release. The public
+rescue URL is `/gentoo-rescue/latest/`. Rebuild older images to generate the
+package inventory before uploading.
+
+## Build and publish reusable Gentoo images
+
+```sh
+make build-image IMAGE=gentoo-glibc-systemd-builder
+make build-image IMAGE=gentoo-glibc-systemd-headless
+make upload-image IMAGE=gentoo-glibc-systemd-builder
+make upload-image IMAGE=gentoo-glibc-systemd-headless
+make upload-image IMAGE=gentoo-glibc-systemd-headless-cloudinit
+```
+
+Use the corresponding `gentoo-musl-openrc-*` selectors for musl/OpenRC.
+Each builder requires its matching registered headless cloud-init seed. Each
+headless recipe builds the plain and cloud-init variants, using the matching
+builder. Upload each variant separately from the first Corvus node, where the
+registered QCOW2 file is readable. The publisher exposes the disk and its
+SHA-256 manifest under `/<image>/latest/`.
 
 ## Initial USB installation
 
@@ -294,6 +312,9 @@ rescue-update --source https://mirror.example.org/rescue/ --yes
 ```
 
 The source must provide `SHA256SUMS`, `packages.txt`, and the three boot payloads.
+If the installed updater still uses the old server root URL, run
+`rescue-update --source https://gentoo-rescue.v7k.me/gentoo-rescue/latest` for
+the first update.
 To upgrade a USB whose updater expects `packages.md`, use the offline update
 procedure below with a current export.
 
@@ -313,7 +334,7 @@ sudo make usb-update DEVICE=/dev/disk/by-id/usb-…
 
 The updater reads `build/gentoo-rescue/` by default. Set `OUTPUT_DIR` on
 both Make commands to use a different directory, or pass `--source DIR`
-when invoking `update_usb.py` directly.
+when invoking `scripts/update_usb.py` directly.
 
 The updater verifies the exported payload checksums, stages changed files,
 and installs the checksum manifest last. It refreshes `packages.txt`
