@@ -88,12 +88,18 @@ def run_update(root, scenario, *args, stdin=subprocess.DEVNULL):
     )
 
 
+def assert_changed_preview(output):
+    preview, carrier, _ = output.partition("Boot carrier: ")
+    assert carrier
+    assert preview.split() == ["old", "|", "new"]
+
+
 def test_updates_only_changed_payload_and_preserves_home(release, tmp_path):
     usb, server = release
     inode = (usb / "root.squashfs").stat().st_ino
     result = run_update(tmp_path, "", "--yes")
     assert result.returncode == 0, result.stderr
-    assert "-old\n+new" in result.stdout
+    assert_changed_preview(result.stdout)
     assert (tmp_path / "requests").read_text().splitlines() == [
         "SHA256SUMS 0", "packages.txt 0", "vmlinuz 1", "vmlinuz 0",
     ]
@@ -143,7 +149,7 @@ def test_failure_preserves_usb(release, tmp_path, scenario, message):
     if scenario == "interrupted":
         assert "Downloaded vmlinuz" not in result.stderr
     if scenario == "no-tty":
-        assert "-old\n+new" in result.stdout
+        assert_changed_preview(result.stdout)
         assert (tmp_path / "requests").read_text() == "SHA256SUMS 0\npackages.txt 0\n"
 
 
@@ -163,8 +169,10 @@ def test_interactive_confirmation(release, tmp_path, answer, install, inventorie
         os.close(master)
     assert result.returncode == 0, result.stderr
     assert "Download and install the update?" in result.stderr
-    preview = "Package inventories match." if inventories_match else "-old\n+new"
-    assert preview in result.stdout
+    if inventories_match:
+        assert "Package inventories match." in result.stdout
+    else:
+        assert_changed_preview(result.stdout)
     assert ((usb / "vmlinuz").read_bytes() == (server / "vmlinuz").read_bytes()) == install
     if not install:
         assert (tmp_path / "requests").read_text() == "SHA256SUMS 0\npackages.txt 0\n"

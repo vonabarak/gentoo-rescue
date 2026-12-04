@@ -139,7 +139,9 @@ inspect_release() {
 }
 
 show_update_preview() {
+    local skip_confirmation=$1
     local diff_status=0
+    local -a display=(cat)
 
     download packages.txt "$work/packages.txt" --max-filesize 4194304
     [[ -s $work/packages.txt ]] || fail 'Published package inventory is empty'
@@ -150,12 +152,15 @@ show_update_preview() {
     fi
     umount -- "$media"
     mounted=0
-    diff -u --label 'Installed packages.txt' --label 'Published packages.txt' \
+    diff --side-by-side --suppress-common-lines \
         "$work/local-packages.txt" "$work/packages.txt" > "$work/diff" || diff_status=$?
     (( diff_status <= 1 )) || fail 'Could not compare package inventories'
     if (( diff_status )); then
-        # Escape control bytes from the remote report before printing to a terminal.
-        tr -cd '\11\12\40-\176' < "$work/diff"
+        if (( ! skip_confirmation )) && [[ -t 0 && -t 1 ]]; then
+            display=(less -FXS)
+        fi
+        # Strip control bytes from the remote report before displaying it.
+        tr -cd '\11\12\40-\176' < "$work/diff" | "${display[@]}"
     else
         echo 'Package inventories match.'
     fi
@@ -262,7 +267,7 @@ main() {
         return
     fi
 
-    show_update_preview
+    show_update_preview "$yes"
     if (( ! yes )) && ! confirm_update; then
         echo 'Update cancelled.'
         return
