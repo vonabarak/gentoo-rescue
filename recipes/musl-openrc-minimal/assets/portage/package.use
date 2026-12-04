@@ -1,0 +1,6 @@
+sys-apps/openrc -audit -bash -netifrc -pam -selinux -s6 sysvinit -sysv-utils
+sys-apps/sysvinit -selinux
+sys-apps/systemd-utils tmpfiles -acl -boot -kmod -sysctl -sysusers -udev -ukify
+sys-apps/util-linux -cramfs -hardlink -ncurses -pam -python -readline -su -suid -udev
+sys-apps/busybox savedconfig -make-symlinks -mdev -pam -selinux -syslog
+sys-fs/e2fsprogs tools

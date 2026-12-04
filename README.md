@@ -9,7 +9,7 @@ Browse all files in the [public download directory](https://gentoo-rescue.v7k.me
 
 ## Build
 
-Build all seven images in Corvus and publish them to the download server:
+Build all eight images in Corvus and publish them to the download server:
 
 ```sh
 python3 scripts/build.py
@@ -17,7 +17,7 @@ python3 scripts/build.py
 
 Run the release workflow on the first Corvus node with access to its local
 image files and the download server. Plain `make` runs the same workflow. Use `python3 scripts/build.py build` to build
-all seven in Corvus. To build only the 2 GiB rescue disk and its templates, run
+all eight in Corvus. To build only the 2 GiB rescue disk and its templates, run
 `python3 scripts/build.py build gentoo-rescue` or `make build`. Use
 `python3 scripts/build.py check` to check the registered rescue disk and templates.
 
@@ -264,14 +264,35 @@ python3 scripts/build.py upload gentoo-glibc-systemd-headless
 ```
 
 Use the corresponding `gentoo-musl-openrc-*` selectors for musl/OpenRC.
-The default build refreshes both plain headless images using the existing builders,
-then builds both cloud-init variants and rescue before refreshing the builders.
+
+`gentoo-musl-openrc-minimal` is a 1 GiB BIOS/UEFI VirtIO image with a
+writable ext4 root and a 1 MiB FAT12 ESP. OpenRC checks the root filesystem
+before remounting it writable. The guest includes e2fsprogs and leaves the ESP
+unmounted and unchecked.
+It boots with `net.ifnames=0` to keep traditional interface names such as `eth0`.
+OpenRC starts a BusyBox ash root shell on `ttyS0`. The guest omits Bash,
+Portage, and the toolchain. Serial-console access grants root.
+UEFI boot targets OVMF with Secure Boot disabled.
+The build registers the headless `gentoo-musl-openrc-minimal` VM template.
+It uses UEFI, one vCPU, 512 MiB of RAM, and a per-VM writable overlay.
+
+```sh
+make build-image IMAGE=gentoo-musl-openrc-minimal
+make plan IMAGE=gentoo-musl-openrc-minimal
+make upload-image IMAGE=gentoo-musl-openrc-minimal
+MINIMAL_IMAGE=gentoo-musl-openrc-minimal:latest make test-integration
+crv template instantiate gentoo-musl-openrc-minimal minimal-vm
+```
+
+The default build refreshes both plain headless images, then builds both
+cloud-init variants and rescue. It refreshes the builders before building the
+minimal image.
 Each builder requires its matching registered headless cloud-init seed. Each
 headless variant uses the matching builder. The cloud-init variant uses the
 plain image as its base. A single-image build prepares missing buildable
 prerequisites and registers the result in Corvus.
 Run uploads on the first Corvus node, where the registered QCOW2 files are
-readable. Use `python3 scripts/build.py upload --all` to publish all seven registered
+readable. Use `python3 scripts/build.py upload --all` to publish all eight registered
 images, including after a failed upload. Corvus retains the backing chain for cloud-init and builder images. Keep each
 backing version while a registered image or VM depends on it. For downloads,
 the publisher flattens backed QCOW2 images into temporary standalone copies.

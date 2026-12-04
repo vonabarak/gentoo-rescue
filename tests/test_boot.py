@@ -245,3 +245,93 @@ async def check_ram_update(console):
         'umount /tmp/update-carrier',
         timeout=120,
     )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("uefi", [False, True], ids=["bios", "uefi"])
+def test_minimal_boot(uefi):
+    image = os.environ.get("MINIMAL_IMAGE")
+    if not image:
+        pytest.skip("Set MINIMAL_IMAGE to the published minimal image")
+    asyncio.run(capnp.run(check_minimal_boot(image, uefi)))
+
+
+async def check_minimal_boot(image, uefi):
+    socket = os.environ.get("CORVUS_SOCKET")
+    connection = (
+        {"unix_socket": socket} if socket else
+        {"host": os.environ.get("CORVUS_HOST", "127.0.0.1")}
+    )
+    async with AsyncClient(
+        **connection, port=int(os.environ.get("CORVUS_PORT", "9876"))
+    ) as client:
+        name = f"minimal-it-{uuid.uuid4().hex}"
+        disk = await client.disks.get(image)
+        drives = [
+            {"diskImage": (await disk.show()).id, "interface": "virtio", "strategy": "overlay"},
+        ]
+        if uefi:
+            drives.extend([
+                {"diskImage": "ovmf-code", "interface": "pflash",
+                 "strategy": "direct", "readOnly": True},
+                {"diskImage": "ovmf-vars", "interface": "pflash", "strategy": "clone"},
+            ])
+        template = await client.templates.create(yaml.safe_dump({
+            "name": name, "headless": True, "cpuCount": 1, "ram": "512M", "drives": drives,
+        }))
+        try:
+            vm = await template.instantiate(name)
+            try:
+                for second_boot in (False, True):
+                    await check_minimal_vm(vm, second_boot)
+            finally:
+                await vm.delete(force=True)
+        finally:
+            await template.delete()
+
+
+async def check_minimal_vm(vm, second_boot):
+    await vm.start(wait=True)
+    stream = await vm.serial_console()
+    try:
+        console = Console(stream)
+        # Send a command even if the console attached after the first prompt.
+        await stream.write(b"\r")
+        await console.wait_for(b"minimal# ")
+        check = console.output.index(b"Checking local filesystems")
+        remount = console.output.index(b"Remounting root filesystem read/write")
+        assert check < remount
+        check_output = console.output[check:remount]
+        assert b"corvus-root:" in check_output or b"/dev/vda3:" in check_output
+        assert b"syntax error" not in console.output
+        await console.command("grep -Eq '(^| )net[.]ifnames=0( |$)' /proc/cmdline")
+        await console.command(
+            """test "$(id -u)" = 0 && test "$(readlink /bin/sh)" = busybox &&
+            test "$(pwd)" = /root &&
+            test "$(rc-status -r)" = default &&
+            test -d /sys/class && test -c /dev/pts/ptmx &&
+            grep -Eq '^[^ ]+ / ext4 rw[, ]' /proc/mounts &&
+            test "$(blockdev --getsize64 /dev/vda2)" = 1048576 &&
+            test "$(blkid -s TYPE -o value /dev/vda2)" = vfat &&
+            grep -q '^root:!:' /etc/shadow &&
+            grep -Eq '^/dev/vda3 / ext4 defaults 0 1$' /etc/fstab &&
+            rc-service fsck status &&
+            test "$(blkid -s TYPE -o value /dev/vda3)" = ext4 &&
+            ! findmnt -rn -S /dev/vda2 &&
+            for tool in fsck e2fsck fsck.ext4 mkfs.ext4; do
+                command -v "$tool" || exit 1
+            done &&
+            for tool in bash emerge gcc ld make fsck.fat fsck.vfat mkfs.fat mkfs.vfat; do
+                if command -v "$tool"; then exit 1; fi
+            done"""
+        )
+        if second_boot:
+            await console.command("test -f /root/.boot-test")
+        else:
+            await console.command("touch /root/.boot-test")
+        await stream.write(b"/sbin/poweroff\r")
+        async with asyncio.timeout(45):
+            while (await vm.show()).status not in {"stopped", "off"}:
+                await asyncio.sleep(0.5)
+    finally:
+        await stream.close()

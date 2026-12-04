@@ -66,6 +66,7 @@ def test_default_builds_then_uploads_all(cli):
         "gentoo-rescue",
         "gentoo-glibc-systemd-builder",
         "gentoo-musl-openrc-builder",
+        "gentoo-musl-openrc-minimal",
     ]
     assert [event[1] for event in events if event[0] == "build"] == [
         (image,) for image in images
@@ -128,3 +129,18 @@ def test_missing_seed_stops_with_bootstrap_error(cli, capsys):
     assert error.value.code == 1
     assert f"requires the registered bootstrap seed {seed}:latest" in capsys.readouterr().err
     assert events == [("check", f"disk:{seed}:latest")]
+
+
+def test_minimal_rebuild_prepares_missing_musl_builder(cli):
+    invoke, events, missing, _ = cli
+    minimal = "gentoo-musl-openrc-minimal"
+    builder = "gentoo-musl-openrc-builder"
+    missing.add(f"disk:{builder}:latest")
+    assert invoke("rebuild", minimal) == 0
+    assert ("check", "disk:gentoo-musl-openrc-headless-cloudinit:latest") in events
+    builds = [event for event in events if event[0] == "build"]
+    assert [event[1] for event in builds] == [(builder,), (minimal,)]
+    assert "image_if_exists=skip" in builds[0][2]
+    assert "image_if_exists=overwrite" in builds[1][2]
+    assert invoke("upload", minimal) == 0
+    assert events[-1] == ("upload", minimal)
