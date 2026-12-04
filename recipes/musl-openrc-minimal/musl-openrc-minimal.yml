@@ -1,0 +1,98 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/vonabarak/corvus/refs/heads/main/schema/json/build.schema.json
+vars:
+  portage_keyserver: hkps://keys.gentoo.org
+  image_if_exists: update
+  cache_dir: /data/corvus-cache
+  USEPKG: 'true'
+  GETBINPKG: 'true'
+pipeline:
+- apply:
+    templates:
+    - name: gentoo-musl-openrc-minimal-bake
+      hidden: true
+      cpuCount: 8
+      ram: 16G
+      cloudInit: true
+      guestAgent: true
+      startupTimeoutSec: 1200
+      description: Native musl/OpenRC Python build host
+      sharedDirs:
+      - path: '{{ cache_dir }}'
+        tag: corvus-cache
+      drives:
+      - diskImage: gentoo-musl-openrc-builder:latest
+        interface: virtio
+        strategy: overlay
+        cacheType: writeback
+        discard: true
+        size: 40G
+      - diskImage: ovmf-code
+        interface: pflash
+        readOnly: true
+        strategy: direct
+      - diskImage: ovmf-vars
+        interface: pflash
+        strategy: clone
+      networkInterfaces:
+      - network: corvus
+      headless: true
+- build:
+    name: gentoo-musl-openrc-minimal
+    description: Gentoo musl/OpenRC BIOS/UEFI
+    template: gentoo-musl-openrc-minimal-bake
+    strategy: from-scratch
+    target:
+      ifExists: '{{ image_if_exists }}'
+      format: qcow2
+      size: 1G
+      path: BaseImages/Gentoo/
+      compact: true
+    shellDefaults:
+      preamble: set -eux
+      env:
+        USEPKG: '{{ USEPKG }}'
+        GETBINPKG: '{{ GETBINPKG }}'
+        PORTAGE_KEYSERVER: '{{ portage_keyserver }}'
+        IMAGE_LIBC: musl
+        IMAGE_INIT: openrc
+        IMAGE_ROOT: /mnt/sysroot
+        TARGET_DISK: /dev/vdb
+        KERNEL_CONFIG: /run/corvus-kernel-config
+        FEATURES: -userfetch -userpriv
+    provisioners:
+    - file:
+        from: ./build.pyz
+        to: /run/musl-openrc-minimal.pyz
+        mode: '0644'
+    - file:
+        from: ../common/kernel/gentoo-kernel
+        to: /run/corvus-kernel-config
+        mode: '0644'
+    - directory:
+        from: ./assets
+        to: /run/musl-openrc-minimal-assets
+        mode: '0644'
+    - shell:
+        inline: python3 /run/musl-openrc-minimal.pyz
+        timeoutSec: 28800
+    cleanup: onSuccess
+- apply:
+    templates:
+    - name: gentoo-musl-openrc-minimal
+      description: Gentoo musl/OpenRC with a BusyBox serial console
+      cpuCount: 1
+      ram: 512M
+      cloudInit: false
+      guestAgent: false
+      headless: true
+      drives:
+      - diskImage: gentoo-musl-openrc-minimal:latest
+        interface: virtio
+        strategy: overlay
+      - diskImage: ovmf-code
+        interface: pflash
+        readOnly: true
+        strategy: direct
+      - diskImage: ovmf-vars
+        interface: pflash
+        strategy: clone

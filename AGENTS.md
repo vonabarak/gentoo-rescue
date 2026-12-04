@@ -16,6 +16,9 @@ This repository builds a bootable Gentoo rescue USB image using installed Corvus
 
 ## Build conventions
 
+- Always store file contents in asset files and copy or render them during the
+  build. Use asset templates for files that need runtime values. Keep file
+  contents out of code string literals so they are easier to read and review.
 - Use the installed Corvus Python client and the Imgkiln development dependency.
   `scripts/build.py` owns orchestration and accepts `PYTHON` and `CORVUS_SHARE_DIR`
   overrides. Keep Make targets as documented single-command delegates.

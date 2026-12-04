@@ -11,6 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RECIPES = ROOT / "recipes"
 RESCUE = "gentoo-rescue"
+MINIMAL = "gentoo-musl-openrc-minimal"
+MINIMAL_RECIPE = "musl-openrc-minimal"
 FLAVORS = ("glibc-systemd", "musl-openrc")
 GROUPS = tuple(
     tuple(f"gentoo-{flavor}-{variant}" for variant in ("builder", "headless", "headless-cloudinit"))
@@ -21,6 +23,7 @@ BUILD_ORDER = (
     *(seed for _, _, seed in GROUPS),
     RESCUE,
     *(builder for builder, _, _ in GROUPS),
+    MINIMAL,
 )
 OUTPUTS = (f"disk:{RESCUE}:latest", "template:gentoo-rescue-bake", "template:gentoo-rescue")
 
@@ -59,6 +62,7 @@ def bundles(directory, rescue=False, selected=None):
 
 def submit(recipe, policy, selected=None):
     rescue = recipe == RESCUE
+    recipe_dir = MINIMAL_RECIPE if recipe == MINIMAL else recipe
     variables = {
         "image_if_exists": policy,
         "cache_dir": os.environ.get("GENTOO_CACHE_DIR", "/data/corvus-cache"),
@@ -72,12 +76,12 @@ def submit(recipe, policy, selected=None):
             bake_ram=os.environ.get("BAKE_RAM", "32G"),
         )
     with tempfile.TemporaryDirectory(prefix="gentoo-build-") as temp:
-        directory = Path(temp) / recipe
+        directory = Path(temp) / recipe_dir
         ignore = shutil.ignore_patterns("*.pyz", "*.tmp", "__pycache__")
-        shutil.copytree(RECIPES / recipe, directory, ignore=ignore)
-        if recipe.endswith("-headless"):
+        shutil.copytree(RECIPES / recipe_dir, directory, ignore=ignore)
+        if recipe == MINIMAL or recipe.endswith("-headless"):
             shutil.copytree(RECIPES / "common", Path(temp) / "common", ignore=ignore)
-        pipeline = directory / ("rescue.yml" if rescue else f"{recipe}.yml")
+        pipeline = directory / ("rescue.yml" if rescue else f"{recipe_dir}.yml")
         script = None
         if selected:
             import yaml
@@ -97,6 +101,10 @@ def submit(recipe, policy, selected=None):
 
 
 def build(image, policy):
+    if image == MINIMAL:
+        ensure(GROUPS[1][0])
+        submit(MINIMAL, policy)
+        return
     if image == RESCUE:
         ensure(GROUPS[0][0])
         submit(RESCUE, policy)
@@ -146,14 +154,14 @@ def main():
     )
     publish = commands.add_parser("upload", help="upload registered images")
     publish.add_argument("image", nargs="?", choices=BUILD_ORDER)
-    publish.add_argument("--all", action="store_true", help="upload all seven images")
+    publish.add_argument("--all", action="store_true", help="upload all eight images")
     for name, help_text in {
         "dependencies": "prepare the rescue builder",
         "publish": "build rescue in Corvus using the prepared builder",
         "ensure": "fill missing rescue outputs",
         "check": "check for registered rescue outputs",
         "bundle": "bundle the rescue recipe",
-        "plan": "show the rescue build stages",
+        "plan": "show the selected image build stages",
         "export": "export rescue payloads",
         "clean": "remove the local build directory",
         "test": "run local regression tests",
@@ -194,8 +202,11 @@ def main():
             if status:
                 build(RESCUE, "skip")
         elif command in ("bundle", "plan"):
-            directory = RECIPES / RESCUE
-            bundles(directory, rescue=True)
+            image = (os.environ.get("IMAGE") or RESCUE) if command == "plan" else RESCUE
+            if image not in (RESCUE, MINIMAL):
+                raise ValueError(f"No standalone stage plan for {image}")
+            directory = RECIPES / (MINIMAL_RECIPE if image == MINIMAL else image)
+            bundles(directory, rescue=image == RESCUE)
             if command == "plan":
                 python("-I", directory / "build.pyz", env={**os.environ, "IMAGE_BUILD_PLAN": "1"})
         elif command == "export":
