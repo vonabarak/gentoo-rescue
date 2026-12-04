@@ -9,12 +9,17 @@ Browse all files in the [public download directory](https://gentoo-rescue.v7k.me
 
 ## Build
 
-Build and publish the 2 GiB raw disk and its runtime template:
+Build all seven images in Corvus and publish them to the download server:
 
 ```sh
-make build
-make check
+python3 scripts/build.py
 ```
+
+Run the release workflow on the first Corvus node with access to its local
+image files and the download server. Plain `make` runs the same workflow. Use `python3 scripts/build.py build` to build
+all seven in Corvus. To build only the 2 GiB rescue disk and its templates, run
+`python3 scripts/build.py build gentoo-rescue` or `make build`. Use
+`python3 scripts/build.py check` to check the registered rescue disk and templates.
 
 Install [Corvus](https://github.com/vonabarak/corvus) with the Python client
 and use the same Python environment for the development requirements.
@@ -46,7 +51,7 @@ The build reports the compressed root filesystem size and available ext4 space.
 First writable boot expands storage to the USB stick's capacity.
 
 Rescue builds reuse the registered `gentoo-glibc-systemd-builder:latest`
-image. If it is missing, the Makefile builds it from a registered
+image. If it is missing, the build script creates it from a registered
 `gentoo-glibc-systemd-headless-cloudinit:latest` seed. Rescue builds default to
 `IMAGE_POLICY=update`, skipping publication
 when the rescue recipe is unchanged. Builds use the verified Gentoo tree under
@@ -225,7 +230,7 @@ TCP. TCP uses the Python client's default TLS configuration.
 
 The first Corvus node must have the published `gentoo-rescue:latest` image
 and be able to instantiate the `gentoo-rescue-export` template.
-The Make target registers the helper using the plain glibc headless disk.
+The export command registers the helper using the plain glibc headless disk.
 The exporter attaches the rescue image read-only to a temporary VM, downloads
 the boot files and the package inventory when present, verifies the boot
 payload checksums, and deletes the VM. It writes the files to
@@ -252,18 +257,25 @@ package inventory before uploading.
 ## Build and publish reusable Gentoo images
 
 ```sh
-make build-image IMAGE=gentoo-glibc-systemd-builder
-make build-image IMAGE=gentoo-glibc-systemd-headless
-make upload-image IMAGE=gentoo-glibc-systemd-builder
-make upload-image IMAGE=gentoo-glibc-systemd-headless
-make upload-image IMAGE=gentoo-glibc-systemd-headless-cloudinit
+python3 scripts/build.py build gentoo-glibc-systemd-builder
+python3 scripts/build.py build gentoo-glibc-systemd-headless
+python3 scripts/build.py rebuild gentoo-glibc-systemd-headless-cloudinit
+python3 scripts/build.py upload gentoo-glibc-systemd-headless
 ```
 
 Use the corresponding `gentoo-musl-openrc-*` selectors for musl/OpenRC.
+The default build refreshes both plain headless images using the existing builders,
+then builds both cloud-init variants and rescue before refreshing the builders.
 Each builder requires its matching registered headless cloud-init seed. Each
-headless recipe builds the plain and cloud-init variants, using the matching
-builder. Upload each variant separately from the first Corvus node, where the
-registered QCOW2 file is readable. The publisher exposes the disk and its
+headless variant uses the matching builder. The cloud-init variant uses the
+plain image as its base. A single-image build prepares missing buildable
+prerequisites and registers the result in Corvus.
+Run uploads on the first Corvus node, where the registered QCOW2 files are
+readable. Use `python3 scripts/build.py upload --all` to publish all seven registered
+images, including after a failed upload. Corvus retains the backing chain for cloud-init and builder images. Keep each
+backing version while a registered image or VM depends on it. For downloads,
+the publisher flattens backed QCOW2 images into temporary standalone copies.
+The publisher exposes the disk and its
 SHA-256 manifest under `/<image>/latest/`.
 
 ## Initial USB installation

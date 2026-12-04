@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/vonabarak/corvus/refs/heads/main/schema/json/build.schema.json
 vars:
   portage_keyserver: hkps://keys.gentoo.org
   image_if_exists: update
@@ -37,6 +38,7 @@ pipeline:
       format: qcow2
       path: BaseImages/Gentoo/
       compact: true
+      rebase: false
     shellDefaults:
       env:
         USEPKG: '{{ USEPKG }}'

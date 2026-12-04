@@ -158,3 +158,43 @@ def test_publish_retains_one_release(tmp_path, monkeypatch):
         upload.publish(work, path, "image", (artifact, manifest), (manifest,))
     assert (directory / "latest").resolve() == active
     assert (active / artifact).read_bytes() == b"second"
+
+
+@pytest.mark.skipif(not shutil.which("qemu-img") or not shutil.which("qemu-io"), reason="requires QEMU disk tools")
+@pytest.mark.parametrize("backed", [False, True])
+def test_reusable_download_is_standalone(tmp_path, monkeypatch, backed):
+    import json
+    from types import SimpleNamespace
+
+    source = tmp_path / "base.qcow2"
+    subprocess.run(["qemu-img", "create", "-f", "qcow2", source, "1M"], check=True)
+    subprocess.run(["qemu-io", "-f", "qcow2", "-c", "write -P 0x42 0 512", source], check=True)
+    if backed:
+        for name in ("cloudinit", "builder"):
+            overlay = tmp_path / f"{name}.qcow2"
+            subprocess.run(
+                ["qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b", source, overlay],
+                check=True,
+            )
+            source = overlay
+        subprocess.run(
+            ["qemu-io", "-f", "qcow2", "-c", "write -P 0x99 512 512", source], check=True
+        )
+
+    monkeypatch.setattr(upload, "connect", lambda: nullcontext(object()))
+    monkeypatch.setattr(
+        upload, "resolve_image",
+        lambda client, selector: (
+            SimpleNamespace(name="node"), SimpleNamespace(format="qcow2"),
+            SimpleNamespace(file_path=str(source)),
+        ),
+    )
+    work = tmp_path / "work"
+    work.mkdir()
+    path, files, manifests = upload.prepare_reusable(work, "test-image")
+    assert path == (work / "test-image.qcow2" if backed else source)
+    info = json.loads(subprocess.check_output(["qemu-img", "info", "--output=json", path]))
+    assert "backing-filename" not in info
+    subprocess.run(["qemu-img", "compare", source, path], check=True)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert (work / manifests[0]).read_text() == f"{digest}  {files[0]}\n"

@@ -186,7 +186,7 @@ def test_offline_update_cli(tmp_path, monkeypatch, capsys, scenario):
     monkeypatch.setattr("sys.argv", args)
 
     errors = {
-        "missing": "Run make export",
+        "missing": "Run python3 scripts/build.py export",
         "corrupt": "Checksum mismatch",
         "changed": "Staged checksum mismatch",
     }

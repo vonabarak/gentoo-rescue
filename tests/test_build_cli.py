@@ -1,0 +1,130 @@
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def cli(monkeypatch):
+    main = runpy.run_path(str(ROOT / "scripts/build.py"))["main"]
+    namespace = main.__globals__
+    events = []
+    missing = set()
+    monkeypatch.delenv("GENTOO_KEYSERVER", raising=False)
+    monkeypatch.delenv("IMAGE_POLICY", raising=False)
+
+    def run(*args, **kwargs):
+        if args[0] == "bash":
+            events.append(("check", args[2]))
+            return subprocess.CompletedProcess(args, 3 if args[2] in missing else 0)
+        raise AssertionError(args)
+
+    def crv(action, path, *args):
+        if action == "apply":
+            events.append(("apply", path.name))
+            return
+        assert args[-1] == "--wait"
+        pipeline = yaml.safe_load(path.read_text())["pipeline"]
+        builds = [step["build"] for step in pipeline if "build" in step]
+        for build in builds:
+            for step in build["provisioners"]:
+                if "file" in step:
+                    assert (path.parent / step["file"]["from"]).is_file()
+        events.append(("build", tuple(build["name"] for build in builds), args))
+
+    def python(*args, **kwargs):
+        if args[:2] == ("-m", "imgkiln.bundle"):
+            args[3].touch()
+            return
+        assert args[0].name == "upload.py"
+        events.append(("upload", args[-1] if len(args) == 4 else "gentoo-rescue"))
+
+    monkeypatch.setitem(namespace, "run", run)
+    monkeypatch.setitem(namespace, "crv", crv)
+    monkeypatch.setitem(namespace, "python", python)
+
+    def invoke(*args):
+        monkeypatch.setattr(sys, "argv", ["scripts/build.py", *args])
+        return main()
+
+    return invoke, events, missing, namespace
+
+
+def test_default_builds_then_uploads_all(cli):
+    invoke, events, _, _ = cli
+    assert invoke() == 0
+    images = [
+        "gentoo-glibc-systemd-headless",
+        "gentoo-musl-openrc-headless",
+        "gentoo-glibc-systemd-headless-cloudinit",
+        "gentoo-musl-openrc-headless-cloudinit",
+        "gentoo-rescue",
+        "gentoo-glibc-systemd-builder",
+        "gentoo-musl-openrc-builder",
+    ]
+    assert [event[1] for event in events if event[0] == "build"] == [
+        (image,) for image in images
+    ]
+    uploads = [event for event in events if event[0] == "upload"]
+    assert events.index(uploads[0]) > max(i for i, event in enumerate(events) if event[0] == "build")
+    assert uploads == [("upload", image) for image in images]
+    assert events[events.index(("upload", "gentoo-rescue")) - 1] == ("apply", "export-helper.yml")
+
+
+@pytest.mark.parametrize("flavor", ["glibc-systemd", "musl-openrc"])
+def test_single_rebuild_prepares_missing_builder(cli, monkeypatch, flavor):
+    invoke, events, missing, _ = cli
+    builder = f"gentoo-{flavor}-builder"
+    base = f"gentoo-{flavor}-headless"
+    seed = f"{base}-cloudinit"
+    missing.add(f"disk:{builder}:latest")
+    monkeypatch.setenv("GENTOO_KEYSERVER", "hkps://test.invalid")
+    assert invoke("rebuild", base) == 0
+    assert ("check", f"disk:{seed}:latest") in events
+    builds = [event for event in events if event[0] == "build"]
+    assert [event[1] for event in builds] == [(builder,), (base,)]
+    assert "image_if_exists=skip" in builds[0][2]
+    assert "image_if_exists=overwrite" in builds[1][2]
+    assert all("portage_keyserver=hkps://test.invalid" in event[2] for event in builds)
+    assert all(event[0] != "upload" for event in events)
+
+
+def test_cloudinit_build_prepares_missing_base(cli):
+    invoke, events, missing, _ = cli
+    base = "gentoo-glibc-systemd-headless"
+    missing.add(f"disk:{base}:latest")
+    assert invoke("build", f"{base}-cloudinit") == 0
+    builds = [event for event in events if event[0] == "build"]
+    assert [event[1] for event in builds] == [(base,), (f"{base}-cloudinit",)]
+    assert "image_if_exists=skip" in builds[0][2]
+    assert "image_if_exists=update" in builds[1][2]
+    assert "portage_keyserver=hkps://keys.gentoo.org" in builds[1][2]
+
+
+def test_build_failure_prevents_upload(cli, monkeypatch):
+    invoke, events, _, namespace = cli
+
+    def fail(*args):
+        raise subprocess.CalledProcessError(7, args)
+
+    monkeypatch.setitem(namespace, "crv", fail)
+    with pytest.raises(SystemExit) as error:
+        invoke()
+    assert error.value.code == 7
+    assert all(event[0] != "upload" for event in events)
+
+
+def test_missing_seed_stops_with_bootstrap_error(cli, capsys):
+    invoke, events, missing, _ = cli
+    seed = "gentoo-glibc-systemd-headless-cloudinit"
+    missing.add(f"disk:{seed}:latest")
+    with pytest.raises(SystemExit) as error:
+        invoke("build", "gentoo-glibc-systemd-builder")
+    assert error.value.code == 1
+    assert f"requires the registered bootstrap seed {seed}:latest" in capsys.readouterr().err
+    assert events == [("check", f"disk:{seed}:latest")]

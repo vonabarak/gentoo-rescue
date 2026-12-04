@@ -17,7 +17,8 @@ This repository builds a bootable Gentoo rescue USB image using installed Corvus
 ## Build conventions
 
 - Use the installed Corvus Python client and the Imgkiln development dependency.
-  The Makefile accepts `PYTHON` and `CORVUS_SHARE_DIR` overrides.
+  `scripts/build.py` owns orchestration and accepts `PYTHON` and `CORVUS_SHARE_DIR`
+  overrides. Keep Make targets as documented single-command delegates.
 - Reuse the registered `gentoo-glibc-systemd-builder:latest`.
   Build it from the registered glibc cloud-init seed when it is missing.
   Keep dependency preparation separate from rescue image publication.

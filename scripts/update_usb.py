@@ -24,7 +24,7 @@ def source_checksums(source):
         try:
             mode = path.lstat().st_mode
         except FileNotFoundError as exc:
-            raise ValueError(f"Missing {path}. Run make export to prepare the source.") from exc
+            raise ValueError(f"Missing {path}. Run python3 scripts/build.py export to prepare the source.") from exc
         if not stat.S_ISREG(mode):
             raise ValueError(f"Expected a regular file at {path}")
 

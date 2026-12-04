@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/vonabarak/corvus/refs/heads/main/schema/json/build.schema.json
 vars:
   image_if_exists: update
   rescue_tmpfs: 'false'
@@ -44,7 +45,7 @@ pipeline:
     target:
       ifExists: '{{ image_if_exists }}'
       format: raw
-      size: 2G
+      size: 1536M
       path: BaseImages/Gentoo/
       compact: false
     shellDefaults:

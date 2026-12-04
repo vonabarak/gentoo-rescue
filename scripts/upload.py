@@ -178,13 +178,17 @@ def prepare_reusable(work, image_name):
     info = json.loads(
         subprocess.check_output(["qemu-img", "info", "--output=json", str(path)])
     )
-    if (
-        info["format"] != "qcow2"
-        or info.get("backing-filename")
-        or info.get("format-specific", {}).get("data", {}).get("data-file")
-    ):
-        raise ValueError(f"{path} must be a standalone qcow2")
+    if info["format"] != "qcow2":
+        raise ValueError(f"{path} must be a qcow2 image")
     filename = f"{image_name}.qcow2"
+    if info.get("backing-filename") or info.get("format-specific", {}).get("data", {}).get("data-file"):
+        staged = work / filename
+        report(f"Preparing a standalone download from {path}")
+        subprocess.run(
+            ["qemu-img", "convert", "-f", "qcow2", "-O", "qcow2", "-c", str(path), str(staged)],
+            check=True,
+        )
+        path = staged
     with path.open("rb") as source:
         sha = hashlib.file_digest(source, "sha256").hexdigest()
     manifest = f"{filename}.sha256"
