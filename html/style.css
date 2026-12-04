@@ -1,0 +1,87 @@
+:root {
+  color-scheme: dark;
+  font-family: ui-monospace, "DejaVu Sans Mono", Consolas, monospace;
+  line-height: 1.65;
+  color: #b4d9bc;
+  background: #080c09;
+}
+
+body {
+  margin: 0;
+  padding: clamp(0.75rem, 4vw, 3rem);
+  background-image:
+    repeating-linear-gradient(transparent 0 3px, #65dc7910 3px 4px),
+    radial-gradient(ellipse at top, #194229, transparent 48rem);
+}
+
+main {
+  max-inline-size: 76ch;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  border: 1px solid #38664a;
+  border-block-start: 4px solid #62d780;
+  background: #0b140e;
+  box-shadow: 0 0 2rem #57f48016;
+  overflow-wrap: anywhere;
+}
+
+h1, h2, h3 {
+  line-height: 1.3;
+  color: #8dfba0;
+}
+
+h1 {
+  margin-block-start: 0;
+  font-size: clamp(1.55rem, 4vw, 2.4rem);
+}
+
+h2 {
+  font-size: 1.3rem;
+}
+
+h3 {
+  font-size: 1.05rem;
+}
+
+main > section {
+  margin-block-start: 2.5rem;
+  border-block-start: 1px solid #38664a;
+}
+
+section > section {
+  margin-block: 1.5rem;
+  padding-inline-start: clamp(0.65rem, 3vw, 1.25rem);
+  border-inline-start: 2px solid #38664a;
+}
+
+ul {
+  padding-inline-start: 1.5em;
+  list-style-type: square;
+}
+
+li + li {
+  margin-block-start: 0.35em;
+}
+
+li::marker {
+  color: #62d780;
+}
+
+a {
+  color: #8dfba0;
+  text-underline-offset: 0.2em;
+}
+
+a:visited {
+  color: #b2e3ac;
+}
+
+a:hover {
+  color: #dbffe0;
+}
+
+a:focus-visible {
+  outline: 2px solid #8dfba0;
+  outline-offset: 3px;
+  border-radius: 2px;
+}

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gentoo Rescue and VM Images</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Gentoo Rescue and VM Images</h1>
+    <p>This project builds a bootable Gentoo rescue USB and reusable Gentoo virtual
+      machine images for amd64. The VM images come in glibc/systemd and musl/OpenRC
+      variants. The project uses Corvus to build and register the images.</p>
+    <p><a href="https://github.com/vonabarak/gentoo-rescue">Source code and build instructions</a></p>
+
+    <section>
+      <h2>gentoo-rescue</h2>
+      <p>A bootable USB image for recovering amd64 systems with BIOS or UEFI.
+        It includes tools for repairing bootloaders and filesystems, restoring
+        backups, and diagnosing hardware and networks. It can boot from USB
+        or copy the rescue environment into RAM so the USB can be removed.</p>
+      <ul>
+        <li><a href="/gentoo-rescue/latest/gentoo-rescue.raw">Download the raw USB image</a></li>
+        <li><a href="/gentoo-rescue/latest/gentoo-rescue.raw.sha256">Raw USB image SHA-256 checksum</a></li>
+      </ul>
+      <p><a href="https://github.com/vonabarak/gentoo-rescue#initial-usb-installation">USB installation instructions</a></p>
+      <h3>Offline updates</h3>
+      <ul>
+        <li><a href="/gentoo-rescue/latest/vmlinuz">Kernel (vmlinuz)</a></li>
+        <li><a href="/gentoo-rescue/latest/initramfs.img">Initial RAM filesystem (initramfs.img)</a></li>
+        <li><a href="/gentoo-rescue/latest/root.squashfs">Rescue root filesystem (root.squashfs)</a></li>
+        <li><a href="/gentoo-rescue/latest/SHA256SUMS">Update file checksums (SHA256SUMS)</a></li>
+        <li><a href="/gentoo-rescue/latest/packages.txt">Package inventory (packages.txt)</a></li>
+      </ul>
+      <p><a href="https://github.com/vonabarak/gentoo-rescue#offline-payload-updates">Offline update instructions</a></p>
+    </section>
+
+    <section>
+      <h2>glibc and systemd VM images</h2>
+
+      <section>
+        <h3>gentoo-glibc-systemd-headless</h3>
+        <p>A headless Gentoo base with glibc and systemd for BIOS or UEFI guests.
+          Use it for VMs you configure yourself.</p>
+        <ul>
+          <li><a href="/gentoo-glibc-systemd-headless/latest/gentoo-glibc-systemd-headless.qcow2">Download standalone QCOW2</a></li>
+          <li><a href="/gentoo-glibc-systemd-headless/latest/gentoo-glibc-systemd-headless.qcow2.sha256">QCOW2 SHA-256 checksum</a></li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>gentoo-glibc-systemd-headless-cloudinit</h3>
+        <p>The headless base with cloud-init and its NoCloud datasource.
+          Supply a NoCloud seed to configure the VM on first boot.</p>
+        <ul>
+          <li><a href="/gentoo-glibc-systemd-headless-cloudinit/latest/gentoo-glibc-systemd-headless-cloudinit.qcow2">Download standalone QCOW2</a></li>
+          <li><a href="/gentoo-glibc-systemd-headless-cloudinit/latest/gentoo-glibc-systemd-headless-cloudinit.qcow2.sha256">QCOW2 SHA-256 checksum</a></li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>gentoo-glibc-systemd-builder</h3>
+        <p>A native glibc and systemd build environment with tools for
+          building the matching headless images.</p>
+        <ul>
+          <li><a href="/gentoo-glibc-systemd-builder/latest/gentoo-glibc-systemd-builder.qcow2">Download standalone QCOW2</a></li>
+          <li><a href="/gentoo-glibc-systemd-builder/latest/gentoo-glibc-systemd-builder.qcow2.sha256">QCOW2 SHA-256 checksum</a></li>
+        </ul>
+      </section>
+    </section>
+
+    <section>
+      <h2>musl and OpenRC VM images</h2>
+
+      <section>
+        <h3>gentoo-musl-openrc-headless</h3>
+        <p>A headless Gentoo base with musl and OpenRC for BIOS or UEFI guests.
+          Use it for VMs you configure yourself.</p>
+        <ul>
+          <li><a href="/gentoo-musl-openrc-headless/latest/gentoo-musl-openrc-headless.qcow2">Download standalone QCOW2</a></li>
+          <li><a href="/gentoo-musl-openrc-headless/latest/gentoo-musl-openrc-headless.qcow2.sha256">QCOW2 SHA-256 checksum</a></li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>gentoo-musl-openrc-headless-cloudinit</h3>
+        <p>The headless base with cloud-init and its NoCloud datasource.
+          Supply a NoCloud seed to configure the VM on first boot.</p>
+        <ul>
+          <li><a href="/gentoo-musl-openrc-headless-cloudinit/latest/gentoo-musl-openrc-headless-cloudinit.qcow2">Download standalone QCOW2</a></li>
+          <li><a href="/gentoo-musl-openrc-headless-cloudinit/latest/gentoo-musl-openrc-headless-cloudinit.qcow2.sha256">QCOW2 SHA-256 checksum</a></li>
+        </ul>
+      </section>
+
+      <section>
+        <h3>gentoo-musl-openrc-builder</h3>
+        <p>A native musl and OpenRC build environment with tools for
+          building the matching headless images.</p>
+        <ul>
+          <li><a href="/gentoo-musl-openrc-builder/latest/gentoo-musl-openrc-builder.qcow2">Download standalone QCOW2</a></li>
+          <li><a href="/gentoo-musl-openrc-builder/latest/gentoo-musl-openrc-builder.qcow2.sha256">QCOW2 SHA-256 checksum</a></li>
+        </ul>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

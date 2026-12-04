@@ -2,7 +2,7 @@ PYTHON ?= python3
 .DEFAULT_GOAL := all
 
 .PHONY: all build rebuild build-image upload-image dependencies publish ensure check
-.PHONY: bundle plan export upload clean test test-integration usb-write usb-update
+.PHONY: bundle plan export upload upload-page clean test test-integration usb-write usb-update
 
 # Build and upload all seven images.
 all:
@@ -55,6 +55,10 @@ export:
 # Publish the registered rescue image and offline update files.
 upload:
 	"$(PYTHON)" scripts/build.py upload
+
+# Copy the download page and stylesheet to the server's document root.
+upload-page:
+	scp html/style.css html/index.html gentoo-rescue.v7k.me:/var/www/public/
 
 # Remove the local build directory.
 clean:
