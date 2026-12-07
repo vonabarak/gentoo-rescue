@@ -79,11 +79,11 @@ pipeline:
 - apply:
     templates:
     - name: gentoo-musl-openrc-minimal
-      description: Gentoo musl/OpenRC with a BusyBox serial console
+      description: Gentoo musl/OpenRC with OpenRC guest services
       cpuCount: 1
       ram: 512M
       cloudInit: false
-      guestAgent: false
+      guestAgent: true
       headless: true
       drives:
       - diskImage: gentoo-musl-openrc-minimal:latest
@@ -96,3 +96,5 @@ pipeline:
       - diskImage: ovmf-vars
         interface: pflash
         strategy: clone
+      networkInterfaces:
+      - network: corvus

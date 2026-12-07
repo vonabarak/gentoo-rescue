@@ -270,8 +270,11 @@ writable ext4 root and a 1 MiB FAT12 ESP. OpenRC checks the root filesystem
 before remounting it writable. The guest includes e2fsprogs and leaves the ESP
 unmounted and unchecked.
 It boots with `net.ifnames=0` to keep traditional interface names such as `eth0`.
-OpenRC starts a BusyBox ash root shell on `ttyS0`. The guest omits Bash,
-Portage, and the toolchain. Serial-console access grants root.
+OpenRC starts a serial login prompt on `ttyS0`. The image provides DHCPv4,
+SSH over TCP and VSock, the QEMU guest agent, and ACPI shutdown. Root has no
+usable password. SSH permits root login with an authorized public key.
+Derivatives provision their own login accounts and public keys. SSH generates
+host keys on first boot. The guest omits Bash, Portage, and the toolchain.
 UEFI boot targets OVMF with Secure Boot disabled.
 The build registers the headless `gentoo-musl-openrc-minimal` VM template.
 It uses UEFI, one vCPU, 512 MiB of RAM, and a per-VM writable overlay.

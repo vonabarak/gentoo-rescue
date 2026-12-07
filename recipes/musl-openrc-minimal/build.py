@@ -71,20 +71,73 @@ class MinimalDisk(GentooStage):
 class MinimalPackages(PackageInstallStage):
     requires = frozenset({"disk", "interfaces"})
 
+    runtime_atoms = (
+        "virtual/udev",
+        "sys-apps/kmod",
+        "net-dns/cares-tools",
+        "sys-apps/coreutils",
+        "sys-apps/findutils",
+        "sys-apps/grep",
+        "sys-apps/sed",
+        "sys-apps/gawk",
+        "app-alternatives/awk",
+        "sys-apps/kbd",
+        "sys-apps/shadow",
+        "sys-process/procps",
+        "sys-apps/iproute2",
+        "net-misc/dhcpcd",
+        "net-misc/openssh",
+        "net-misc/socat",
+        "app-admin/sysklogd",
+        "app-misc/ca-certificates",
+        "app-emulation/qemu-guest-agent",
+        "sys-fs/dosfstools",
+        "app-admin/doas",
+        "app-crypt/tpm2-tools",
+        "app-crypt/tpm2-tss",
+        "sys-power/acpid",
+        "sys-apps/diffutils",
+        "sys-apps/pciutils",
+        "sys-apps/lshw",
+        "sys-boot/efibootmgr",
+        "net-misc/iputils",
+    )
+
     def install_system(self, context):
         copy_asset("portage/package.use", Path("/etc/portage/package.use/corvus-minimal"))
+        copy_asset("portage/package.accept_keywords", Path("/etc/portage/package.accept_keywords/corvus-minimal"))
         copy_asset("portage/busybox.config", Path("/etc/portage/savedconfig/sys-apps/busybox"))
         self.packages(context, (
             "sys-apps/baselayout",
             *self.settings.system_atoms,
             "sys-apps/util-linux",
             "sys-fs/e2fsprogs",
+            *self.runtime_atoms,
         ))
         # Keep the image-specific BusyBox configuration out of the shared binpkg cache.
         self.command(
             context, "emerge", "--ignore-default-opts", "--usepkg=n", "--getbinpkg=n",
             "--buildpkg=n", "sys-apps/busybox", ROOT=str(context.root),
         )
+
+        for library in ("libstdc++.so.6", "libgcc_s.so.1"):
+            source = Path(
+                subprocess.check_output(
+                    ["gcc", f"-print-file-name={library}"], text=True
+                ).strip()
+            )
+            if not source.is_file():
+                raise ValueError(f"Native compiler runtime is missing: {library}")
+            destination = context.root / "usr/lib" / library
+            shutil.copyfile(source, destination)
+            destination.chmod(0o755)
+
+    def verify(self, context):
+        super().verify(context)
+        backend = PortageBackend(context.runner, context.root)
+        missing = [atom for atom in self.runtime_atoms if not backend.installed(atom)]
+        if missing:
+            raise RuntimeError(f"Missing runtime packages: {missing}")
 
 
 class MinimalConfiguration(GentooStage):
@@ -105,25 +158,76 @@ class MinimalConfiguration(GentooStage):
                 link(path, "busybox")
         link(root / "bin/sh", "busybox")
         self.chroot(context, "/bin/sh", "-ec", 'test "$((1 + 1))" = 2 && command -v md5sum')
+        self.chroot_string(context, "/usr/sbin/lshw -version")
+        self.chroot(
+            context,
+            "/bin/sh",
+            "-ec",
+            'test "$(readlink /bin/sh)" = busybox && command -v nslookup',
+        )
+
         passwd = root / "etc/passwd"
         write(passwd, "".join(
             line.rsplit(":", 1)[0] + ":/bin/ash\n" if line.startswith("root:") else line
             for line in passwd.read_text().splitlines(keepends=True)
         ))
-        shadow = root / "etc/shadow"
-        lines = shadow.read_text().splitlines(keepends=True) if shadow.exists() else []
-        root_shadow = (ASSETS / "root-shadow.fragment").read_text()
-        write(shadow, "".join(line for line in lines if not line.startswith("root:")) + root_shadow)
-        shadow.chmod(0o600)
-        for relative in ("etc/fstab", "etc/inittab", "bin/serial-shell"):
+        for relative in ("etc/fstab", "etc/inittab"):
             copy_asset(f"root/{relative}", root / relative)
         (root / "root").mkdir(mode=0o700, exist_ok=True)
-        (root / "bin/serial-shell").chmod(0o755)
+        (root / "etc/acpi/events/default").unlink(missing_ok=True)
+        (root / "etc/resolv.conf").unlink(missing_ok=True)
+        for relative, mode in (
+            ("etc/hosts", 0o644),
+            ("etc/env.d/02locale", 0o644),
+            ("etc/locale.conf", 0o644),
+            ("etc/env.d/00timezone", 0o644),
+            ("etc/resolv.conf", 0o644),
+            ("etc/init.d/vsock-sshd", 0o755),
+            ("etc/profile.d/runtime-path.sh", 0o644),
+            ("etc/dhcpcd.conf", 0o644),
+            ("etc/acpi/events/corvus-power-button", 0o644),
+            ("etc/acpi/actions/corvus-power-button.sh", 0o755),
+        ):
+            copy_asset(f"root/{relative}", root / relative)
+            (root / relative).chmod(mode)
+        (root / "var/log").mkdir(parents=True, exist_ok=True)
+        for relative in ("etc/conf.d/qemu-guest-agent", "etc/conf.d/sysklogd"):
+            with (root / relative).open("a") as stream:
+                stream.write((ASSETS / "fragments" / relative).read_text())
+        clock = root / "etc/conf.d/hwclock"
+        write(
+            clock,
+            "\n".join(
+                line
+                for line in clock.read_text().splitlines()
+                if not line.lstrip(" #\t").startswith("clock_hctosys=")
+            )
+            + (ASSETS / "fragments/etc/conf.d/hwclock").read_text(),
+        )
+        ssh = root / "etc/ssh/sshd_config"
+        write(
+            ssh,
+            (ASSETS / "fragments/etc/ssh/sshd_config").read_text() + ssh.read_text(),
+        )
         for level, services in (
-            ("sysinit", ("devfs", "sysfs")),
-            ("boot", ("fsck", "root")),
-            ("default", ()),
-            ("shutdown", ("killprocs", "mount-ro")),
+            ("sysinit", ("devfs", "sysfs", "dmesg", "udev", "udev-trigger")),
+            (
+                "boot",
+                (
+                    "hwclock",
+                    "modules",
+                    "sysctl",
+                    "fsck",
+                    "hostname",
+                    "bootmisc",
+                    "root",
+                    "loopback",
+                    "localmount",
+                    "sysklogd",
+                ),
+            ),
+            ("default", ("dhcpcd", "sshd", "vsock-sshd", "qemu-guest-agent", "acpid")),
+            ("shutdown", ("savecache", "killprocs", "mount-ro")),
         ):
             directory = root / "etc/runlevels" / level
             directory.mkdir(parents=True, exist_ok=True)
@@ -131,7 +235,15 @@ class MinimalConfiguration(GentooStage):
                 if entry.is_symlink():
                     entry.unlink()
             for service in services:
-                self.chroot(context, "/sbin/rc-update", "add", service, level)
+                self.command(
+                    context,
+                    "chroot",
+                    str(root),
+                    "rc-update",
+                    "add",
+                    str(service),
+                    str(level),
+                )
         context.artifacts["configured"] = root
 
 
@@ -141,26 +253,37 @@ class MinimalBootloader(BootloaderStage):
 
 
 class MinimalFinalize(FinalizeStage):
+    requires = FinalizeStage.requires | {"configured"}
+
     def reset_identity(self, context):
-        # The guest has no managed identities. Configuration locks root's password.
-        pass
+        super().reset_identity(context)
+        shadow = context.root / "etc/shadow"
+        lines = shadow.read_text().splitlines(keepends=True)
+        # An invalid password hash permits SSH keys without a usable password.
+        # Leave the last password change blank to avoid a forced password change.
+        root_shadow = (ASSETS / "root-shadow.fragment").read_text()
+        write(shadow, "".join(line for line in lines if not line.startswith("root:")) + root_shadow)
+        shadow.chmod(0o600)
 
     def clean(self, context):
         backend = PortageBackend(context.runner, context.root)
         forbidden = (
-            "app-shells/bash", 
-            "sys-apps/portage", 
-            "sys-devel/gcc", 
+            "app-shells/bash",
+            "sys-apps/portage",
+            "sys-devel/gcc",
             "sys-devel/binutils",
-            "sys-devel/make", 
-            "dev-build/make", 
-            "dev-util/pkgconf", 
-            "llvm-core/clang", 
-            "sys-fs/dosfstools",
-            "net-misc/openssh", 
-            "net-misc/dhcpcd",
-            "app-emulation/cloud-init", 
-            "app-emulation/qemu-guest-agent",
+            "sys-devel/make",
+            "dev-build/make",
+            "dev-util/pkgconf",
+            "llvm-core/clang",
+            "app-emulation/cloud-init",
+            "sys-libs/glibc",
+            "sys-apps/systemd",
+            "app-admin/sudo",
+            "dev-lang/python",
+            "dev-lang/rust",
+            "dev-lang/rust-bin",
+            "dev-lang/go",
         )
         unexpected = [atom for atom in forbidden if backend.installed(atom)]
         if unexpected:
@@ -169,17 +292,24 @@ class MinimalFinalize(FinalizeStage):
         (root / "etc/init.d/netmount").unlink(missing_ok=True)
         super().clean(context)
         for relative in (
-            "var/lib/portage", 
+            "var/lib/portage",
+            "etc/portage",
+            "var/db/pkg",
             "usr/include",
-            "usr/src", 
-            "usr/share/doc", 
-            "usr/share/info", 
+            "usr/src",
+            "usr/share/doc",
+            "usr/share/info",
             "usr/share/man",
         ):
             remove(root, relative)
-        for path in (root / "usr/lib").rglob("*"):
-            if path.suffix in (".a", ".la", ".pc"):
-                path.unlink()
+        for directory in ("usr/lib", "usr/lib64"):
+            for path in (root / directory).rglob("*"):
+                if path.is_file() and path.suffix in (".a", ".la", ".pc"):
+                    path.unlink()
+        for directory in ("usr/share/locale", "usr/lib/locale"):
+            for path in (root / directory).glob("*"):
+                if path.name not in ("en", "C", "C.utf8", "C.UTF-8") and not path.name.startswith(("en_", "en@")):
+                    remove(root, str(path.relative_to(root)))
         for pattern in ("System.map-*", "config-*"):
             for path in (root / "boot").glob(pattern):
                 path.unlink()

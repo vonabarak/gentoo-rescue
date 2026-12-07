@@ -6,4 +6,4 @@ l0s:0:wait:/sbin/halt.sh
 l3:3:wait:/sbin/openrc default
 l6:6:wait:/sbin/openrc reboot
 l6r:6:wait:/sbin/reboot -dkn
-s0:3:respawn:/bin/busybox getty -L -n -l /bin/serial-shell 115200 ttyS0 vt100
+s0:3:respawn:/sbin/agetty -L 115200 ttyS0 vt100

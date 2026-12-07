@@ -1,0 +1,12 @@
+
+# OpenRC backgrounds syslogd before initialization has created /dev/log.
+# Keep dependent services waiting until local logging is actually available.
+start_post() {
+    local attempt
+    for attempt in $(seq 1 30); do
+        [ -S /dev/log ] && return 0
+        sleep 1
+    done
+    eerror "sysklogd did not create /dev/log within 30 seconds"
+    return 1
+}

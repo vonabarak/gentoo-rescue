@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import shlex
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -277,7 +278,7 @@ async def check_minimal_boot(image, uefi):
                 {"diskImage": "ovmf-vars", "interface": "pflash", "strategy": "clone"},
             ])
         template = await client.templates.create(yaml.safe_dump({
-            "name": name, "headless": True, "cpuCount": 1, "ram": "512M", "drives": drives,
+            "name": name, "headless": True, "cpuCount": 1, "ram": "512M", "guestAgent": True, "drives": drives,
         }))
         try:
             vm = await template.instantiate(name)
@@ -295,43 +296,46 @@ async def check_minimal_vm(vm, second_boot):
     stream = await vm.serial_console()
     try:
         console = Console(stream)
-        # Send a command even if the console attached after the first prompt.
-        await stream.write(b"\r")
-        await console.wait_for(b"minimal# ")
+        await console.wait_for(b"login:")
         check = console.output.index(b"Checking local filesystems")
         remount = console.output.index(b"Remounting root filesystem read/write")
         assert check < remount
         check_output = console.output[check:remount]
         assert b"corvus-root:" in check_output or b"/dev/vda3:" in check_output
         assert b"syntax error" not in console.output
-        await console.command("grep -Eq '(^| )net[.]ifnames=0( |$)' /proc/cmdline")
-        await console.command(
-            """test "$(id -u)" = 0 && test "$(readlink /bin/sh)" = busybox &&
-            test "$(pwd)" = /root &&
+        command = """test "$(readlink /bin/sh)" = busybox &&
             test "$(rc-status -r)" = default &&
             test -d /sys/class && test -c /dev/pts/ptmx &&
+            grep -Eq '(^| )net[.]ifnames=0( |$)' /proc/cmdline &&
             grep -Eq '^[^ ]+ / ext4 rw[, ]' /proc/mounts &&
             test "$(blockdev --getsize64 /dev/vda2)" = 1048576 &&
             test "$(blkid -s TYPE -o value /dev/vda2)" = vfat &&
-            grep -q '^root:!:' /etc/shadow &&
+            test "$(blkid -s TYPE -o value /dev/vda3)" = ext4 &&
+            grep -q '^root:[*]::' /etc/shadow &&
             grep -Eq '^/dev/vda3 / ext4 defaults 0 1$' /etc/fstab &&
             rc-service fsck status &&
-            test "$(blkid -s TYPE -o value /dev/vda3)" = ext4 &&
             ! findmnt -rn -S /dev/vda2 &&
+            ! id corvus &&
+            test ! -e /home/corvus &&
+            command -v doas &&
+            test ! -e /etc/doas.conf &&
+            test "$(hostname)" != corvus-test-vm &&
+            test -f /etc/ssh/ssh_host_ed25519_key &&
+            sshd -T | grep -Fix 'authenticationmethods publickey' &&
+            sshd -T | grep -Eix 'permitrootlogin (prohibit-password|without-password)' &&
+            test ! -e /root/.ssh/authorized_keys &&
+            command -v nslookup &&
+            lshw -version &&
             for tool in fsck e2fsck fsck.ext4 mkfs.ext4; do
                 command -v "$tool" || exit 1
             done &&
-            for tool in bash emerge gcc ld make fsck.fat fsck.vfat mkfs.fat mkfs.vfat; do
+            for tool in bash emerge gcc ld make; do
                 if command -v "$tool"; then exit 1; fi
             done"""
-        )
-        if second_boot:
-            await console.command("test -f /root/.boot-test")
-        else:
-            await console.command("touch /root/.boot-test")
-        await stream.write(b"/sbin/poweroff\r")
-        async with asyncio.timeout(45):
-            while (await vm.show()).status not in {"stopped", "off"}:
-                await asyncio.sleep(0.5)
+        result = await vm.guest_exec(f"/bin/sh -ec {shlex.quote(command)}")
+        assert result.exit_code == 0, result
+        marker = "test -f /root/.boot-test" if second_boot else "touch /root/.boot-test"
+        assert (await vm.guest_exec(marker)).exit_code == 0
+        await vm.stop(wait=True, timeout_sec=45)
     finally:
         await stream.close()

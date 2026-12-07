@@ -1,4 +1,0 @@
-#!/bin/sh
-export HOME=/root PS1='minimal# '
-cd /root
-exec /bin/ash -i
