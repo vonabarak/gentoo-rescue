@@ -191,7 +191,7 @@ class MinimalConfiguration(GentooStage):
             copy_asset(f"root/{relative}", root / relative)
             (root / relative).chmod(mode)
         (root / "var/log").mkdir(parents=True, exist_ok=True)
-        for relative in ("etc/conf.d/qemu-guest-agent", "etc/conf.d/sysklogd"):
+        for relative in ("etc/rc.conf", "etc/conf.d/qemu-guest-agent", "etc/conf.d/sysklogd"):
             with (root / relative).open("a") as stream:
                 stream.write((ASSETS / "fragments" / relative).read_text())
         clock = root / "etc/conf.d/hwclock"
