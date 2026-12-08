@@ -1,0 +1,11 @@
+app-emulation/corvus **
+app-emulation/corvus-bin **
+dev-python/pycapnp **
+dev-python/fastapi **
+dev-haskell/* ~amd64
+dev-lang/ghc ~amd64
+dev-util/ghcup-bin ~amd64
+app-admin/haskell-updater ~amd64
+dev-haskell/data-default-instances-vector **
+dev-haskell/monad-stm **
+dev-haskell/zenhack-prelude **

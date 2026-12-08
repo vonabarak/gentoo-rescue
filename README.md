@@ -9,7 +9,7 @@ Browse all files in the [public download directory](https://gentoo-rescue.v7k.me
 
 ## Build
 
-Build all eight images in Corvus and publish them to the download server:
+Build all nine images in Corvus and publish them to the download server:
 
 ```sh
 python3 scripts/build.py
@@ -17,7 +17,7 @@ python3 scripts/build.py
 
 Run the release workflow on the first Corvus node with access to its local
 image files and the download server. Plain `make` runs the same workflow. Use `python3 scripts/build.py build` to build
-all eight in Corvus. To build only the 2 GiB rescue disk and its templates, run
+all nine in Corvus. To build only the 2 GiB rescue disk and its templates, run
 `python3 scripts/build.py build gentoo-rescue` or `make build`. Use
 `python3 scripts/build.py check` to check the registered rescue disk and templates.
 
@@ -37,6 +37,34 @@ Dependency checks use Bash and jq. Publishing uses SSH, SCP, curl, and qemu-img.
 `corvus` network, registered `ovmf-code` and `ovmf-vars` images, and a writable
 `GENTOO_CACHE_DIR` for virtiofs. Use `PYTHON=/absolute/path/to/python` to select
 the interpreter.
+
+### Corvus Gentoo test nodes
+
+`corvus-test-node-base` layers the nested VM tooling, PostgreSQL, VDE networking,
+and integration services over the glibc/systemd headless image. Publish its
+QCOW2 and checksum before refreshing the Corvus integration image. Corvus
+imports the base and adds its local test account and SSH key via
+`make image IMAGE=corvus-test-node`.
+
+```sh
+python3 scripts/build.py build corvus-test-node-base
+python3 scripts/build.py upload corvus-test-node-base
+```
+
+For development with Corvus executables preinstalled, build the full image
+locally. The build registers a Cloud-init runtime template using the same name.
+Register the `corvus` SSH key before building the full image. The template attaches the
+configured `GENTOO_CACHE_DIR` as a virtiofs package cache.
+
+```sh
+python3 scripts/build.py build corvus-test-node-full
+crv template instantiate corvus-test-node-full my-corvus-dev
+```
+
+Use `make plan IMAGE=corvus-test-node-base` or
+`make plan IMAGE=corvus-test-node-full` to inspect the build stages.
+
+### Rescue image
 
 The package installation root defaults to a directory at `/mnt/sysroot`
 on the bake VM's system disk. Allow free space there for the uncompressed
@@ -289,15 +317,15 @@ crv template instantiate gentoo-musl-openrc-minimal minimal-vm
 
 The default build refreshes both plain headless images, then builds both
 cloud-init variants and rescue. It refreshes the builders before building the
-minimal image.
+minimal image and the shared test-node base.
 Each builder requires its matching registered headless cloud-init seed. Each
 headless variant uses the matching builder. The cloud-init variant uses the
 plain image as its base. A single-image build prepares missing buildable
 prerequisites and registers the result in Corvus.
 Run uploads on the first Corvus node, where the registered QCOW2 files are
-readable. Use `python3 scripts/build.py upload --all` to publish all eight registered
-images, including after a failed upload. Corvus retains the backing chain for cloud-init and builder images. Keep each
-backing version while a registered image or VM depends on it. For downloads,
+readable. Use `python3 scripts/build.py upload --all` to publish all nine registered
+images, including after a failed upload. Corvus retains the backing chain for
+derived images. Keep each backing version while a registered image or VM depends on it. For downloads,
 the publisher flattens backed QCOW2 images into temporary standalone copies.
 The publisher exposes the disk and its
 SHA-256 manifest under `/<image>/latest/`.

@@ -1,0 +1,5 @@
+app-emulation/qemu spice pipewire pulseaudio usb usbredir virtfs passt vde
+net-libs/gnutls pkcs11 tools
+dev-db/postgresql python uuid xml
+media-libs/libpulse -X -gtk -glib
+media-video/pipewire -X -zeroconf -v4l -bluetooth pulseaudio sound-server

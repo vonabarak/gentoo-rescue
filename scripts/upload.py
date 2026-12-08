@@ -34,7 +34,7 @@ IMAGES = tuple(
     f"gentoo-{flavor}-{variant}"
     for flavor in ("glibc-systemd", "musl-openrc")
     for variant in ("builder", "headless", "headless-cloudinit")
-) + ("gentoo-musl-openrc-minimal",)
+) + ("gentoo-musl-openrc-minimal", "corvus-test-node-base")
 
 
 def report(message):

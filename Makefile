@@ -4,7 +4,7 @@ PYTHON ?= python3
 .PHONY: all build rebuild build-image upload-image dependencies publish ensure check
 .PHONY: bundle plan export upload upload-page clean test test-integration usb-write usb-update
 
-# Build and upload all eight images.
+# Build and upload all nine images.
 all:
 	"$(PYTHON)" scripts/build.py
 

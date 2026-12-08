@@ -1,0 +1,148 @@
+vars:
+  portage_keyserver: hkps://keys.gentoo.org
+  image_if_exists: update
+  cache_dir: /data/corvus-cache
+  USEPKG: 'true'
+  GETBINPKG: 'true'
+pipeline:
+- apply:
+    templates:
+    - name: corvus-test-node-base-bake
+      hidden: true
+      headless: true
+      cpuCount: 8
+      ram: 16G
+      cloudInit: true
+      guestAgent: true
+      startupTimeoutSec: 1200
+      description: Native glibc helper for corvus-test-node-base
+      sharedDirs:
+      - path: '{{ cache_dir }}'
+        tag: corvus-cache
+      drives:
+      - diskImage: gentoo-glibc-systemd-builder:latest
+        interface: virtio
+        strategy: overlay
+        cacheType: writeback
+        discard: true
+        size: 40G
+      - diskImage: ovmf-code
+        interface: pflash
+        readOnly: true
+        strategy: direct
+      - diskImage: ovmf-vars
+        interface: pflash
+        strategy: clone
+      networkInterfaces:
+      - network: corvus
+- build:
+    name: corvus-test-node-base
+    description: Gentoo corvus-test-node-base
+    template: corvus-test-node-base-bake
+    strategy: offline-overlay
+    sourceImage: gentoo-glibc-systemd-headless:latest
+    target:
+      ifExists: '{{ image_if_exists }}'
+      format: qcow2
+      compact: true
+      path: BaseImages/Gentoo/
+    shellDefaults:
+      preamble: set -eux
+      env:
+        USEPKG: '{{ USEPKG }}'
+        GETBINPKG: '{{ GETBINPKG }}'
+        PORTAGE_KEYSERVER: '{{ portage_keyserver }}'
+        IMAGE_LIBC: glibc
+        IMAGE_INIT: systemd
+        IMAGE_ROOT: /mnt/sysroot
+        TARGET_DISK: /dev/vdb
+        FEATURES: -userfetch -userpriv
+    provisioners:
+    - file:
+        from: ./build.pyz
+        to: /run/corvus-test-node-base.pyz
+        mode: '0644'
+    - file:
+        from: ./assets/etc/machine-id
+        to: /run/corvus-node-assets/etc/machine-id
+        mode: '0644'
+    - file:
+        from: ./assets/etc/dnsmasq.conf
+        to: /run/corvus-node-assets/etc/dnsmasq.conf
+        mode: '0644'
+    - file:
+        from: ./assets/etc/motd
+        to: /run/corvus-node-assets/etc/motd
+        mode: '0644'
+    - file:
+        from: ./assets/etc/nftables/rules/main.nft
+        to: /run/corvus-node-assets/etc/nftables/rules/main.nft
+        mode: '0644'
+    - file:
+        from: ./assets/etc/portage/package.accept_keywords/corvus
+        to: /run/corvus-node-assets/etc/portage/package.accept_keywords/corvus
+        mode: '0644'
+    - file:
+        from: ./assets/etc/portage/package.use/corvus
+        to: /run/corvus-node-assets/etc/portage/package.use/corvus
+        mode: '0644'
+    - file:
+        from: ./assets/etc/portage/repos.conf/corvus.conf
+        to: /run/corvus-node-assets/etc/portage/repos.conf/corvus.conf
+        mode: '0644'
+    - file:
+        from: ./assets/etc/profile.d/50-corvus.sh
+        to: /run/corvus-node-assets/etc/profile.d/50-corvus.sh
+        mode: '0644'
+    - file:
+        from: ./assets/etc/sysctl.d/30-corvus-vde-forward.conf
+        to: /run/corvus-node-assets/etc/sysctl.d/30-corvus-vde-forward.conf
+        mode: '0644'
+    - file:
+        from: ./assets/etc/systemd/network/30-vde0.network
+        to: /run/corvus-node-assets/etc/systemd/network/30-vde0.network
+        mode: '0644'
+    - file:
+        from: ./assets/etc/systemd/system/corvus-netd.service
+        to: /run/corvus-node-assets/etc/systemd/system/corvus-netd.service
+        mode: '0644'
+    - file:
+        from: ./assets/etc/systemd/system/corvus-nodeagent.service
+        to: /run/corvus-node-assets/etc/systemd/system/corvus-nodeagent.service
+        mode: '0644'
+    - file:
+        from: ./assets/etc/systemd/system/corvus-tcp-relay.service
+        to: /run/corvus-node-assets/etc/systemd/system/corvus-tcp-relay.service
+        mode: '0644'
+    - file:
+        from: ./assets/etc/systemd/system/corvus.service
+        to: /run/corvus-node-assets/etc/systemd/system/corvus.service
+        mode: '0644'
+    - file:
+        from: ./assets/etc/systemd/system/dnsmasq.service.d/wait-vde.conf
+        to: /run/corvus-node-assets/etc/systemd/system/dnsmasq.service.d/wait-vde.conf
+        mode: '0644'
+    - file:
+        from: ./assets/etc/systemd/system/home-corvus-VMs-BaseImagesRO.mount
+        to: /run/corvus-node-assets/etc/systemd/system/home-corvus-VMs-BaseImagesRO.mount
+        mode: '0644'
+    - file:
+        from: ./assets/etc/systemd/system/mnt-corvus.mount
+        to: /run/corvus-node-assets/etc/systemd/system/mnt-corvus.mount
+        mode: '0644'
+    - file:
+        from: ./assets/etc/systemd/system/opt-corvus-bin.mount
+        to: /run/corvus-node-assets/etc/systemd/system/opt-corvus-bin.mount
+        mode: '0644'
+    - file:
+        from: ./assets/etc/systemd/system/vde-switch.service
+        to: /run/corvus-node-assets/etc/systemd/system/vde-switch.service
+        mode: '0644'
+    - file:
+        from: ./assets/init.sql
+        to: /run/corvus-node-assets/init.sql
+        mode: '0644'
+    - shell:
+        inline: python3 /run/corvus-test-node-base.pyz
+        timeoutSec: 18000
+    cleanup: onSuccess

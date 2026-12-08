@@ -1,0 +1,142 @@
+vars:
+  portage_keyserver: hkps://keys.gentoo.org
+  image_if_exists: update
+  cache_dir: /data/corvus-cache
+  USEPKG: 'true'
+  GETBINPKG: 'true'
+pipeline:
+- apply:
+    templates:
+    - name: corvus-test-node-full-bake
+      hidden: true
+      headless: true
+      cpuCount: 8
+      ram: 16G
+      cloudInit: true
+      guestAgent: true
+      startupTimeoutSec: 1200
+      description: Native glibc helper for corvus-test-node-full
+      sharedDirs:
+      - path: '{{ cache_dir }}'
+        tag: corvus-cache
+      drives:
+      - diskImage: gentoo-glibc-systemd-builder:latest
+        interface: virtio
+        strategy: overlay
+        cacheType: writeback
+        discard: true
+        size: 40G
+      - diskImage: ovmf-code
+        interface: pflash
+        readOnly: true
+        strategy: direct
+      - diskImage: ovmf-vars
+        interface: pflash
+        strategy: clone
+      networkInterfaces:
+      - network: corvus
+- build:
+    name: corvus-test-node-full
+    description: Gentoo corvus-test-node-full
+    template: corvus-test-node-full-bake
+    strategy: offline-overlay
+    sourceImage: corvus-test-node-base:latest
+    target:
+      ifExists: '{{ image_if_exists }}'
+      format: qcow2
+      compact: true
+      path: BaseImages/Gentoo/
+    shellDefaults:
+      preamble: set -eux
+      env:
+        USEPKG: '{{ USEPKG }}'
+        GETBINPKG: '{{ GETBINPKG }}'
+        PORTAGE_KEYSERVER: '{{ portage_keyserver }}'
+        IMAGE_LIBC: glibc
+        IMAGE_INIT: systemd
+        IMAGE_ROOT: /mnt/sysroot
+        TARGET_DISK: /dev/vdb
+        FEATURES: -userfetch -userpriv
+    provisioners:
+    - file:
+        from: ./build.pyz
+        to: /run/corvus-test-node-full.pyz
+        mode: '0644'
+    - file:
+        from: ./assets/etc/cloud/cloud.cfg.d/90_corvus_nocloud.cfg
+        to: /run/corvus-node-assets/etc/cloud/cloud.cfg.d/90_corvus_nocloud.cfg
+        mode: '0644'
+    - file:
+        from: ./assets/etc/issue
+        to: /run/corvus-node-assets/etc/issue
+        mode: '0644'
+    - file:
+        from: ./assets/etc/portage/binrepos.conf/zz-corvus-python.conf
+        to: /run/corvus-node-assets/etc/portage/binrepos.conf/zz-corvus-python.conf
+        mode: '0644'
+    - file:
+        from: ./assets/etc/portage/package.accept_keywords/corvus
+        to: /run/corvus-node-assets/etc/portage/package.accept_keywords/corvus
+        mode: '0644'
+    - file:
+        from: ./assets/etc/portage/package.use/corvus
+        to: /run/corvus-node-assets/etc/portage/package.use/corvus
+        mode: '0644'
+    - file:
+        from: ./assets/etc/portage/repos.conf/corvus.conf
+        to: /run/corvus-node-assets/etc/portage/repos.conf/corvus.conf
+        mode: '0644'
+    - file:
+        from: ./assets/etc/ssh/sshd_config.d/90-corvus-banner.conf
+        to: /run/corvus-node-assets/etc/ssh/sshd_config.d/90-corvus-banner.conf
+        mode: '0644'
+    - file:
+        from: ./assets/etc/cloud/cloud.cfg.d/91_corvus_locale.cfg
+        to: /run/corvus-node-assets/etc/cloud/cloud.cfg.d/91_corvus_locale.cfg
+        mode: '0644'
+    - file:
+        from: ./assets/cache.make.conf
+        to: /run/corvus-node-assets/cache.make.conf
+        mode: '0644'
+    - file:
+        from: ./assets/cache.fstab
+        to: /run/corvus-node-assets/cache.fstab
+        mode: '0644'
+    - shell:
+        inline: python3 /run/corvus-test-node-full.pyz
+        timeoutSec: 18000
+    cleanup: onSuccess
+- apply:
+    templates:
+    - name: corvus-test-node-full
+      cpuCount: 8
+      ram: 16G
+      cloudInit: true
+      guestAgent: true
+      headless: true
+      description: Gentoo development node with Corvus installed
+      drives:
+      - interface: virtio
+        cacheType: writeback
+        discard: true
+        diskImage: corvus-test-node-full
+        strategy: overlay
+      networkInterfaces:
+      - network: corvus
+      sshKeys:
+      - name: corvus
+      cloudInitConfig:
+        userData:
+          users:
+          - name: corvus
+            groups:
+            - wheel
+            - kvm
+            sudo: ALL=(ALL) NOPASSWD:ALL
+            shell: /bin/bash
+            lock_passwd: true
+          disable_root: true
+          ssh_pwauth: false
+      sharedDirs:
+      - path: '{{ cache_dir }}'
+        tag: corvus-cache

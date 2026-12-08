@@ -67,14 +67,20 @@ def test_default_builds_then_uploads_all(cli):
         "gentoo-glibc-systemd-builder",
         "gentoo-musl-openrc-builder",
         "gentoo-musl-openrc-minimal",
+        "corvus-test-node-base",
     ]
     assert [event[1] for event in events if event[0] == "build"] == [
         (image,) for image in images
     ]
     uploads = [event for event in events if event[0] == "upload"]
-    assert events.index(uploads[0]) > max(i for i, event in enumerate(events) if event[0] == "build")
+    assert events.index(uploads[0]) > max(
+        i for i, event in enumerate(events) if event[0] == "build"
+    )
     assert uploads == [("upload", image) for image in images]
-    assert events[events.index(("upload", "gentoo-rescue")) - 1] == ("apply", "export-helper.yml")
+    assert events[events.index(("upload", "gentoo-rescue")) - 1] == (
+        "apply",
+        "export-helper.yml",
+    )
 
 
 @pytest.mark.parametrize("flavor", ["glibc-systemd", "musl-openrc"])
@@ -127,7 +133,10 @@ def test_missing_seed_stops_with_bootstrap_error(cli, capsys):
     with pytest.raises(SystemExit) as error:
         invoke("build", "gentoo-glibc-systemd-builder")
     assert error.value.code == 1
-    assert f"requires the registered bootstrap seed {seed}:latest" in capsys.readouterr().err
+    assert (
+        f"requires the registered bootstrap seed {seed}:latest"
+        in capsys.readouterr().err
+    )
     assert events == [("check", f"disk:{seed}:latest")]
 
 
@@ -144,3 +153,16 @@ def test_minimal_rebuild_prepares_missing_musl_builder(cli):
     assert "image_if_exists=overwrite" in builds[1][2]
     assert invoke("upload", minimal) == 0
     assert events[-1] == ("upload", minimal)
+
+
+def test_full_node_build_prepares_shared_base(cli):
+    invoke, events, missing, _ = cli
+    missing.add("disk:corvus-test-node-base:latest")
+    assert invoke("build", "corvus-test-node-full") == 0
+    builds = [event for event in events if event[0] == "build"]
+    assert [event[1] for event in builds] == [
+        ("corvus-test-node-base",),
+        ("corvus-test-node-full",),
+    ]
+    assert "image_if_exists=skip" in builds[0][2]
+    assert all(event[0] != "upload" for event in events)

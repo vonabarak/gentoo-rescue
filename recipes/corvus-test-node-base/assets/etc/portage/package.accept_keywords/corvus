@@ -1,0 +1,8 @@
+app-emulation/corvus **
+app-emulation/corvus-bin **
+dev-python/pycapnp **
+dev-python/fastapi **
+dev-haskell/supervisors **
+dev-haskell/data-default-instances-vector **
+dev-haskell/monad-stm **
+dev-haskell/zenhack-prelude **

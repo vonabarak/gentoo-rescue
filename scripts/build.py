@@ -10,6 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RECIPES = ROOT / "recipes"
+NODE_BASE = "corvus-test-node-base"
+NODE_FULL = "corvus-test-node-full"
 RESCUE = "gentoo-rescue"
 MINIMAL = "gentoo-musl-openrc-minimal"
 MINIMAL_RECIPE = "musl-openrc-minimal"
@@ -24,7 +26,9 @@ BUILD_ORDER = (
     RESCUE,
     *(builder for builder, _, _ in GROUPS),
     MINIMAL,
+    NODE_BASE,
 )
+BUILD_IMAGES = (*BUILD_ORDER, NODE_FULL)
 OUTPUTS = (f"disk:{RESCUE}:latest", "template:gentoo-rescue-bake", "template:gentoo-rescue")
 
 
@@ -56,7 +60,8 @@ def bundles(directory, rescue=False, selected=None):
     for script in sorted(directory.glob("build*.py")):
         if selected and script.name != selected:
             continue
-        extra = ("--include-module", "rescue_stages.py") if rescue else ()
+        module = "rescue_stages.py" if rescue else "corvus_node.py"
+        extra = ("--include-module", module) if (directory / module).is_file() else ()
         python("-m", "imgkiln.bundle", script, script.with_suffix(".pyz"), *extra)
 
 
@@ -101,6 +106,11 @@ def submit(recipe, policy, selected=None):
 
 
 def build(image, policy):
+    if image in (NODE_BASE, NODE_FULL):
+        ensure(GROUPS[0][0])
+        ensure(GROUPS[0][1] if image == NODE_BASE else NODE_BASE)
+        submit(image, policy)
+        return
     if image == MINIMAL:
         ensure(GROUPS[1][0])
         submit(MINIMAL, policy)
@@ -147,14 +157,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("build", help="build one image or all images").add_argument(
-        "image", nargs="?", choices=BUILD_ORDER
+        "image", nargs="?", choices=BUILD_IMAGES
     )
     commands.add_parser("rebuild", help="force a new version of one image").add_argument(
-        "image", choices=BUILD_ORDER
+        "image", choices=BUILD_IMAGES
     )
     publish = commands.add_parser("upload", help="upload registered images")
     publish.add_argument("image", nargs="?", choices=BUILD_ORDER)
-    publish.add_argument("--all", action="store_true", help="upload all eight images")
+    publish.add_argument("--all", action="store_true", help="upload all release images")
     for name, help_text in {
         "dependencies": "prepare the rescue builder",
         "publish": "build rescue in Corvus using the prepared builder",
@@ -202,8 +212,8 @@ def main():
             if status:
                 build(RESCUE, "skip")
         elif command in ("bundle", "plan"):
-            image = (os.environ.get("IMAGE") or RESCUE) if command == "plan" else RESCUE
-            if image not in (RESCUE, MINIMAL):
+            image = os.environ.get("IMAGE") or RESCUE
+            if image not in (RESCUE, MINIMAL, NODE_BASE, NODE_FULL):
                 raise ValueError(f"No standalone stage plan for {image}")
             directory = RECIPES / (MINIMAL_RECIPE if image == MINIMAL else image)
             bundles(directory, rescue=image == RESCUE)

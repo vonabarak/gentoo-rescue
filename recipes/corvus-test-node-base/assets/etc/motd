@@ -1,0 +1,3 @@
+── Corvus integration-test outer node ───────────────────────
+  crv / crv-log / crv-status / crv-psql / crv-procs
+  Fresh host binaries are shared at /opt/corvus/bin.

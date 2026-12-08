@@ -1,0 +1,13 @@
+[Unit]
+Description=VDE virtual switch for Corvus test VMs
+After=network-pre.target
+Before=network.target
+Wants=network-pre.target
+[Service]
+Type=forking
+ExecStartPre=/bin/mkdir -p /run/vde2
+ExecStart=/usr/bin/vde_switch --sock /run/vde2/switch.ctl --mgmt /run/vde2/switch.mgmt -tap vde0 -m 666 -group kvm --daemon --pidfile /run/vde2/vde_switch.pid
+PIDFile=/run/vde2/vde_switch.pid
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

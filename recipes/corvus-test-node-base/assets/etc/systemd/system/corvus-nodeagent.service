@@ -1,0 +1,33 @@
+[Unit]
+Description=Corvus per-host node agent
+# Same virtiofs mount as the daemon; no Postgres dependency.
+After=opt-corvus-bin.mount
+Requires=opt-corvus-bin.mount
+RequiresMountsFor=/opt/corvus/bin
+
+[Service]
+Type=simple
+# Run unprivileged. The agent spawns QEMU + virtiofsd; KVM access
+# comes from the `kvm` supplementary group, no other caps are
+# needed (port 9878 is unprivileged, no /dev mounts, no netlink).
+User=corvus
+Group=corvus
+SupplementaryGroups=kvm
+# Match the daemon's `corvus.service` runtime directory.
+# The agent computes per-VM QEMU socket paths from XDG_RUNTIME_DIR;
+# without this the daemon's surviving direct-QMP calls (disk
+# hotplug, build key injection, send-ctrl-alt-del) miss the
+# sockets because the two processes resolve different paths.
+RuntimeDirectory=corvus
+Environment=XDG_RUNTIME_DIR=/run/corvus
+ExecStart=/opt/corvus/bin/corvus-nodeagent \
+    --host 0.0.0.0 \
+    --port 9878 \
+    --log-level debug
+KillSignal=SIGTERM
+TimeoutStopSec=30s
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

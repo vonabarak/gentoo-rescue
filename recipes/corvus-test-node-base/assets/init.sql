@@ -1,0 +1,2 @@
+CREATE USER corvus SUPERUSER;
+CREATE DATABASE corvus OWNER corvus;
