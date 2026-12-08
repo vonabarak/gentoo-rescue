@@ -249,15 +249,19 @@ async def check_ram_update(console):
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("uefi", [False, True], ids=["bios", "uefi"])
-def test_minimal_boot(uefi):
+@pytest.mark.parametrize(
+    ("uefi", "with_nic"),
+    [(False, False), (True, False), (False, True)],
+    ids=["bios", "uefi", "bios-with-nic"],
+)
+def test_minimal_boot(uefi, with_nic):
     image = os.environ.get("MINIMAL_IMAGE")
     if not image:
         pytest.skip("Set MINIMAL_IMAGE to the published minimal image")
-    asyncio.run(capnp.run(check_minimal_boot(image, uefi)))
+    asyncio.run(capnp.run(check_minimal_boot(image, uefi, with_nic)))
 
 
-async def check_minimal_boot(image, uefi):
+async def check_minimal_boot(image, uefi, with_nic):
     socket = os.environ.get("CORVUS_SOCKET")
     connection = (
         {"unix_socket": socket} if socket else
@@ -277,21 +281,24 @@ async def check_minimal_boot(image, uefi):
                  "strategy": "direct", "readOnly": True},
                 {"diskImage": "ovmf-vars", "interface": "pflash", "strategy": "clone"},
             ])
-        template = await client.templates.create(yaml.safe_dump({
+        config = {
             "name": name, "headless": True, "cpuCount": 1, "ram": "512M", "guestAgent": True, "drives": drives,
-        }))
+        }
+        if with_nic:
+            config["networkInterfaces"] = [{"network": "corvus"}]
+        template = await client.templates.create(yaml.safe_dump(config))
         try:
             vm = await template.instantiate(name)
             try:
                 for second_boot in (False, True):
-                    await check_minimal_vm(vm, second_boot)
+                    await check_minimal_vm(vm, second_boot, with_nic)
             finally:
                 await vm.delete(force=True)
         finally:
             await template.delete()
 
 
-async def check_minimal_vm(vm, second_boot):
+async def check_minimal_vm(vm, second_boot, with_nic):
     await vm.start(wait=True)
     stream = await vm.serial_console()
     try:
@@ -332,6 +339,21 @@ async def check_minimal_vm(vm, second_boot):
             for tool in bash emerge gcc ld make; do
                 if command -v "$tool"; then exit 1; fi
             done"""
+        result = await vm.guest_exec(f"/bin/sh -ec {shlex.quote(command)}")
+        assert result.exit_code == 0, result
+        if with_nic:
+            command = """rc-service dhcpcd status &&
+                for attempt in 1 2 3 4 5 6 7 8 9 10; do
+                    if ip -4 -o addr show dev eth0 scope global | grep -q ' inet '; then
+                        exit 0
+                    fi
+                    sleep 1
+                done
+                exit 1"""
+        else:
+            command = """test "$(ls /sys/class/net)" = lo &&
+                ! pgrep -x dhcpcd &&
+                if rc-service dhcpcd status; then exit 1; else test "$?" -eq 3; fi"""
         result = await vm.guest_exec(f"/bin/sh -ec {shlex.quote(command)}")
         assert result.exit_code == 0, result
         marker = "test -f /root/.boot-test" if second_boot else "touch /root/.boot-test"

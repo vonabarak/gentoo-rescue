@@ -185,6 +185,7 @@ class MinimalConfiguration(GentooStage):
             ("etc/init.d/vsock-sshd", 0o755),
             ("etc/profile.d/runtime-path.sh", 0o644),
             ("etc/dhcpcd.conf", 0o644),
+            ("etc/conf.d/dhcpcd", 0o644),
             ("etc/acpi/events/corvus-power-button", 0o644),
             ("etc/acpi/actions/corvus-power-button.sh", 0o755),
         ):

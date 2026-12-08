@@ -1,0 +1,13 @@
+start() {
+    local interface interface_type
+    for interface in /sys/class/net/*; do
+        [ -r "$interface/type" ] || continue
+        IFS= read -r interface_type < "$interface/type" || continue
+        # Linux reports ARPHRD_LOOPBACK as 772.
+        [ "$interface_type" != 772 ] || continue
+        default_start
+        return $?
+    done
+    einfo "Skipping DHCP client startup: no non-loopback interface"
+    mark_service_stopped
+}
