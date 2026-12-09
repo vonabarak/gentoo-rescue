@@ -160,11 +160,7 @@ def test_flavor_preview_and_matching_yaml(flavor: str, tmp_path: Path) -> None:
     assert build["name"] == f"gentoo-{flavor}"
     result = subprocess.run(
         [sys.executable, str(directory / flavor / "build-base.py")],
-        env={
-            **os.environ,
-            "IMAGE_BUILD_PLAN": "1",
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-        },
+        env={**os.environ, "IMAGE_BUILD_PLAN": "1", "PYTHONPATH": str(ROOT / "src")},
         cwd=tmp_path,
         capture_output=True,
         text=True,
@@ -381,3 +377,30 @@ def test_root_deps_uses_optional_flag(root_deps: bool | None) -> None:
     argv = runner.run.call_args.args[0]
     options = [argument for argument in argv if argument.startswith("--root-deps")]
     assert options == (["--root-deps"] if root_deps else [])
+
+
+def test_bundle_reads_assets_in_isolated_python(tmp_path: Path) -> None:
+    import sys
+    from zipfile import ZipFile
+
+    script = tmp_path / "build.py"
+    script.write_text(
+        "from imgkiln.gentoo._files import asset\n"
+        'print(asset("openrc.hostname.in", hostname="example"), end="")\n',
+        encoding="utf-8",
+    )
+    archive = tmp_path / "build.pyz"
+    bundle(script, archive)
+    with ZipFile(archive) as contents:
+        assert (
+            contents.read("imgkiln/LICENSE")
+            == (ROOT / "src/imgkiln/LICENSE").read_bytes()
+        )
+    result = subprocess.run(
+        [sys.executable, "-I", "-S", str(archive)],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout == 'hostname="example"\n'

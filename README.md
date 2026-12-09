@@ -23,13 +23,14 @@ all nine in Corvus. To build only the 2 GiB rescue disk and its templates, run
 
 Install [Corvus](https://github.com/vonabarak/corvus) with the Python client
 and use the same Python environment for the development requirements.
-Place the Imgkiln checkout at `../imgkiln` and run this from the rescue checkout:
+Install the development dependencies from the rescue checkout:
 
 ```sh
 python -m pip install -r requirements-dev.txt
 ```
 
-On Gentoo, `dev-python/imgkiln` also provides the builder for system Python.
+The [Imgkiln image builder](docs/image-builder.md) is included in this checkout and
+in the executable recipes sent to Corvus.
 Put `crv` on PATH and point `CORVUS_SHARE_DIR` at the shared Corvus files containing
 `yaml/check-images.sh`. The default is `/usr/share/corvus`. For a binary release, use the
 extracted release root and install the bundled Corvus wheel.
@@ -412,10 +413,12 @@ flash the current image, and restore home to the ext4 partition root.
 ## Validation
 
 ```sh
+make check-python
 make test
 make test-integration
 ```
 
+Use `make format` to apply Ruff and the multiline string formatter.
 Install the development requirements in the selected Python environment. The
 integration tests use the exporter connection settings and boot disposable UEFI
 VMs from `gentoo-rescue:latest`. Set `RESCUE_IMAGE` to test a different registered

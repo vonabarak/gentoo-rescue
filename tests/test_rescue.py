@@ -80,7 +80,7 @@ def test_rescue_plan_and_recipe(tmp_path: Path, rescue: ModuleType) -> None:
     recipe = yaml.safe_load((RECIPE / "rescue.yml").read_text())
     build = recipe["pipeline"][1]["build"]
     assert build["target"]["format"] == "raw"
-    assert build["target"]["size"] == "2G"
+    assert build["target"]["size"] == "1536M"
     files = [p["file"]["from"] for p in build["provisioners"] if "file" in p]
     assert files == ["./build.pyz"]
     directories = [p["directory"] for p in build["provisioners"] if "directory" in p]

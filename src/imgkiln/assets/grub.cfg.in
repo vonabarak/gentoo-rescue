@@ -1,0 +1,12 @@
+set timeout=0
+set default=0
+insmod part_gpt
+insmod ext2
+insmod search_label
+serial --unit=0 --speed=115200
+terminal_input serial console
+terminal_output serial console
+menuentry 'Gentoo Linux' {
+    search --set=root --label corvus-root
+    linux /boot/@kernel@ @kernel_args@
+}

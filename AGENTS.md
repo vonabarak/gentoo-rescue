@@ -19,7 +19,7 @@ This repository builds a bootable Gentoo rescue USB image using installed Corvus
 - Always store file contents in asset files and copy or render them during the
   build. Use asset templates for files that need runtime values. Keep file
   contents out of code string literals so they are easier to read and review.
-- Use the installed Corvus Python client and the Imgkiln development dependency.
+- Use the installed Corvus Python client and the in-tree builder at `src/imgkiln`.
   `scripts/build.py` owns orchestration and accepts `PYTHON` and `CORVUS_SHARE_DIR`
   overrides. Keep Make targets as documented single-command delegates.
 - Reuse the registered `gentoo-glibc-systemd-builder:latest`.
@@ -51,3 +51,8 @@ This repository builds a bootable Gentoo rescue USB image using installed Corvus
   contains the change. The serial-console tests cover normal boot, checksum
   verification, and copy to RAM. See [Validation](README.md#validation).
 - `make check` checks for published Corvus outputs.
+
+- Run `make format` and `make check-python` for Python changes.
+- Keep failed or interrupted builder VMs and their mounted cache generations
+  available for diagnosis. Release process-local resources and restore caller
+  settings as needed. Use the VM's main mount namespace.

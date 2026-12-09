@@ -69,7 +69,14 @@ def bundles(directory, rescue=False, selected=None):
             continue
         module = "rescue_stages.py" if rescue else "corvus_node.py"
         extra = ("--include-module", module) if (directory / module).is_file() else ()
-        python("-m", "imgkiln.bundle", script, script.with_suffix(".pyz"), *extra)
+        python(
+            "-I",
+            "-S",
+            ROOT / "src/imgkiln/bundle.py",
+            script,
+            script.with_suffix(".pyz"),
+            *extra,
+        )
 
 
 def submit(recipe, policy, selected=None):

@@ -6,7 +6,7 @@ import os
 import re
 import shutil
 import subprocess
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from imgkiln.core import BuildContext
@@ -604,7 +604,9 @@ class RescueCleanupStage(FinalizeStage):
             name = f"{category}/{package}"
             rows.append((name, cpv.removeprefix(name + "-")))
         build_time = (
-            datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+            datetime.now(timezone.utc)
+            .isoformat(timespec="seconds")
+            .replace("+00:00", "Z")
         )
         report = (
             f"Build datetime: {build_time}\n"

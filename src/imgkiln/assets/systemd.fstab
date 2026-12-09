@@ -1,0 +1,2 @@
+LABEL=corvus-root / ext4 defaults,noatime 0 1
+LABEL=CORVUS-EFI /boot/efi vfat defaults,umask=0077 0 2

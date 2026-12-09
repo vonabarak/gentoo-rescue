@@ -1,0 +1,5 @@
+dev-libs/glib -elf -introspection -mime
+sys-apps/openrc -netifrc
+sys-apps/coreutils hostname
+sys-boot/grub grub_platforms_pc grub_platforms_efi-64 -mount -nls -fonts -themes
+app-admin/sudo -sendmail

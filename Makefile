@@ -79,3 +79,11 @@ usb-write:
 # Update the existing rescue payloads on DEVICE.
 usb-update:
 	"$(PYTHON)" scripts/build.py usb-update "$$DEVICE"
+
+.PHONY: format check-python
+format:
+	"$(PYTHON)" scripts/python_style.py
+
+check-python:
+	"$(PYTHON)" scripts/python_style.py --check
+	"$(PYTHON)" -m mypy src tests/imgkiln scripts/python_style.py

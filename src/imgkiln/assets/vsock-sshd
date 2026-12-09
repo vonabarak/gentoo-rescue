@@ -1,0 +1,16 @@
+#!/sbin/openrc-run
+description="Forward AF_VSOCK:22 to local sshd on 127.0.0.1:22"
+command="/usr/bin/socat"
+command_args="VSOCK-LISTEN:22,fork,reuseaddr TCP:127.0.0.1:22"
+command_background=true
+pidfile="/run/${RC_SVCNAME}.pid"
+
+# Start only after the local SSH listener is available; no IP network is needed.
+depend() {
+    need sshd
+}
+
+# The kernel builds virtio-VSOCK as modules; load the transport and dependencies.
+start_pre() {
+    modprobe vmw_vsock_virtio_transport
+}

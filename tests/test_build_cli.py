@@ -38,8 +38,8 @@ def cli(monkeypatch):
         events.append(("build", tuple(build["name"] for build in builds), args))
 
     def python(*args, **kwargs):
-        if args[:2] == ("-m", "imgkiln.bundle"):
-            args[3].touch()
+        if args[:2] == ("-I", "-S"):
+            args[4].touch()
             return
         assert args[0].name == "upload.py"
         events.append(("upload", args[-1] if len(args) == 4 else "gentoo-rescue"))

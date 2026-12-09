@@ -1,0 +1,2 @@
+UUID=@root_uuid@ / ext4 defaults,noatime 0 1
+UUID=@esp_uuid@ /boot/efi vfat defaults,umask=0077 0 2

@@ -1,0 +1,6 @@
+
+DISTDIR="@cache@/distfiles"
+PKGDIR="@cache@/packages/@variant@"
+FEATURES="-userfetch -userpriv -usersync -getbinpkg -binpkg-request-signature -binpkg-ignore-signature"
+GPG_VERIFY_USER_DROP=""
+GPG_VERIFY_GROUP_DROP=""

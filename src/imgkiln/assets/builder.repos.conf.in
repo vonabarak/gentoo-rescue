@@ -1,0 +1,7 @@
+[gentoo]
+sync-webrsync-verify-signature = true
+sync-rsync-verify-metamanifest = true
+sync-openpgp-key-package = sec-keys/openpgp-keys-gentoo-release
+sync-openpgp-key-path = /usr/share/openpgp-keys/gentoo-release.asc
+sync-openpgp-key-refresh = keyserver
+sync-openpgp-keyserver = @keyserver@
