@@ -10,6 +10,7 @@ from unittest.mock import Mock, call, patch
 
 import pytest
 import yaml
+
 from imgkiln.bundle import bundle
 from imgkiln.core import BuildContext, CommandRunner
 from imgkiln.gentoo import (

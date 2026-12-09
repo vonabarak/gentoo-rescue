@@ -29,12 +29,18 @@ def write_usb(path, image, device, identity, info):
             "USB capacity or logical sector size is incompatible with the image"
         )
     print(
-        f"Image: {path}\nTarget: {device} ({info['model'] or 'unknown model'}, "
+        f"Image: {path}\n"
+        f"Target: {device} ({info['model'] or 'unknown model'}, "
         f"{info['size']} bytes)"
     )
     hr = "*" * 77
     print(
-        f"\n{hr}\n* WARNING: All files on the drive will be replaced. Press Ctrl+C to cancel. *\n{hr}\n",
+        (
+            f"\n"
+            f"{hr}\n"
+            f"* WARNING: All files on the drive will be replaced. Press Ctrl+C to cancel. *\n"
+            f"{hr}\n"
+        ),
         flush=True,
     )
     deadline = time.monotonic() + 10

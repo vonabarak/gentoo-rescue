@@ -80,9 +80,7 @@ def open_raw_image(node, image, placement):
         raise ValueError(f"{IMAGE} must be a persistent raw image")
     path = Path(placement.file_path)
     if not path.is_absolute() or not path.is_file():
-        raise ValueError(
-            f"Run on {node.name}: registered image {path} is unavailable"
-        )
+        raise ValueError(f"Run on {node.name}: registered image {path} is unavailable")
     fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as image_file:
         info = os.fstat(image_file.fileno())

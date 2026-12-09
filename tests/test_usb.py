@@ -6,7 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 import update_usb
 import usb_media
 import write_usb
@@ -28,8 +27,10 @@ def test_update_only_changed_files(tmp_path, previous_inventory):
     inventory_inode = (target / INVENTORY).stat().st_ino if previous_inventory else None
     (target / ".profile").write_text("persistent home")
     unchanged = (target / "root.squashfs").stat().st_ino
-    checksums = {name: update_usb.digest(source / name)
-                 for name in (*FILES[:-1], INVENTORY, FILES[-1])}
+    checksums = {
+        name: update_usb.digest(source / name)
+        for name in (*FILES[:-1], INVENTORY, FILES[-1])
+    }
     update_usb.update_files(source, target, checksums)
     assert (target / "vmlinuz").read_text() == "vmlinuz"
     assert (target / "root.squashfs").stat().st_ino == unchanged
@@ -39,7 +40,9 @@ def test_update_only_changed_files(tmp_path, previous_inventory):
         assert (target / INVENTORY).stat().st_ino == inventory_inode
     before = {name: (target / name).stat().st_ino for name in (*FILES, INVENTORY)}
     update_usb.update_files(source, target, checksums)
-    assert before == {name: (target / name).stat().st_ino for name in (*FILES, INVENTORY)}
+    assert before == {
+        name: (target / name).stat().st_ino for name in (*FILES, INVENTORY)
+    }
 
 
 def test_bad_source_checksum(tmp_path):
@@ -110,7 +113,7 @@ def test_source_uses_first_node(tmp_path, monkeypatch, failure):
     monkeypatch.setattr(usb_media, "connect", lambda: nullcontext(client))
     if failure:
         with (
-            pytest.raises(ValueError, match="first node|unavailable"),
+            pytest.raises(ValueError, match=r"first node|unavailable"),
             usb_media.source_image(),
         ):
             pytest.fail("Invalid placement was opened")
@@ -140,7 +143,9 @@ def test_staging_failure_does_not_replace_files(tmp_path, monkeypatch):
     )
 
 
-@pytest.mark.parametrize("scenario", ["default", "override", "missing", "corrupt", "changed"])
+@pytest.mark.parametrize(
+    "scenario", ["default", "override", "missing", "corrupt", "changed"]
+)
 def test_offline_update_cli(tmp_path, monkeypatch, capsys, scenario):
     monkeypatch.chdir(tmp_path)
     override = scenario == "override"
@@ -149,8 +154,10 @@ def test_offline_update_cli(tmp_path, monkeypatch, capsys, scenario):
     for name in FILES[:-1]:
         (source / name).write_text(name)
     (source / FILES[-1]).write_text(
-        "".join(f"{hashlib.sha256(name.encode()).hexdigest()}  {name}\n"
-                for name in FILES[:-1])
+        "".join(
+            f"{hashlib.sha256(name.encode()).hexdigest()}  {name}\n"
+            for name in FILES[:-1]
+        )
     )
     if scenario == "missing":
         (source / "vmlinuz").unlink()
@@ -176,7 +183,9 @@ def test_offline_update_cli(tmp_path, monkeypatch, capsys, scenario):
 
     monkeypatch.setattr(usb_media, "connect", reject_corvus)
     monkeypatch.setattr(update_usb.os, "geteuid", lambda: 0)
-    monkeypatch.setattr(update_usb, "target_disk", lambda _: nullcontext((device, 0, {})))
+    monkeypatch.setattr(
+        update_usb, "target_disk", lambda _: nullcontext((device, 0, {}))
+    )
     monkeypatch.setattr(update_usb, "carrier", lambda _: "/dev/partition")
     monkeypatch.setattr(update_usb, "usb_info", lambda _: {})
     monkeypatch.setattr(update_usb, "mounted", mounted)
@@ -198,9 +207,13 @@ def test_offline_update_cli(tmp_path, monkeypatch, capsys, scenario):
         assert set(p.name for p in target.iterdir()) == {INVENTORY}
     else:
         update_usb.main()
-        assert all((target / name).read_bytes() == (source / name).read_bytes()
-                   for name in FILES)
+        assert all(
+            (target / name).read_bytes() == (source / name).read_bytes()
+            for name in FILES
+        )
     assert (target / INVENTORY).read_text() == "legacy inventory"
-    assert mounts == ([] if scenario in {"missing", "corrupt"} else [
-        ("/dev/partition", "rw,nodev,nosuid,noexec")
-    ])
+    assert mounts == (
+        []
+        if scenario in {"missing", "corrupt"}
+        else [("/dev/partition", "rw,nodev,nosuid,noexec")]
+    )

@@ -1,11 +1,10 @@
 import hashlib
 import os
-from pathlib import Path
 import pty
 import subprocess
+from pathlib import Path
 
 import pytest
-
 
 SCRIPT = (
     Path(__file__).resolve().parents[1]
@@ -15,49 +14,52 @@ PAYLOADS = ("vmlinuz", "initramfs.img", "root.squashfs")
 
 # Substitute the network and mount operations. File validation and installation
 # still run against the fixture through the production entry point.
-HARNESS = r'''
-source "$1"
-boot_uuid() { echo 00000000-0000-0000-0000-000000000001; }
-identify_carrier() { device="$FIXTURE/device"; }
-mount() { rmdir "${@: -1}"; ln -s "$FIXTURE/usb" "${@: -1}"; }
-umount() { rm "$2"; mkdir "$2"; }
-curl() {
-    local url=${@: -1} output head=0 silent=0
-    local name=${url##*/}
-    printf '%s\n' "$url" >> "$FIXTURE/urls"
-    while (( $# )); do
-        case "$1" in
-            --head) head=1 ;;
-            --silent) silent=1 ;;
-            --output) shift; output=$1 ;;
-        esac
-        shift
-    done
-    printf '%s %s\n' "$name" "$head" >> "$FIXTURE/requests"
-    printf '%s %s %s\n' "$name" "$head" "$silent" >> "$FIXTURE/meters"
-    if [[ $name == vmlinuz && $head == 0 && ${SCENARIO-} == interrupted ]]; then
-        return 18
-    fi
-    if (( head )); then
-        printf 'Content-Length: %s\r\n' "$(stat -c %s "$FIXTURE/server/$name")" > "$output"
-    else
-        cp "$FIXTURE/server/$name" "$output"
-    fi
-    printf '200 %s 0.01' "$(stat -c %s "$output")"
-}
-df() {
-    case "${SCENARIO-}" in
-        full) printf '0\n' ;;
-        *) command df "$@" ;;
-    esac
-}
-shift
-main "$FIXTURE/run" "$@"
-'''
+HARNESS = (
+    "\n"
+    'source "$1"\n'
+    "boot_uuid() { echo 00000000-0000-0000-0000-000000000001; }\n"
+    'identify_carrier() { device="$FIXTURE/device"; }\n'
+    'mount() { rmdir "${@: -1}"; ln -s "$FIXTURE/usb" "${@: -1}"; }\n'
+    'umount() { rm "$2"; mkdir "$2"; }\n'
+    "curl() {\n"
+    "    local url=${@: -1} output head=0 silent=0\n"
+    "    local name=${url##*/}\n"
+    '    printf \'%s\\n\' "$url" >> "$FIXTURE/urls"\n'
+    "    while (( $# )); do\n"
+    '        case "$1" in\n'
+    "            --head) head=1 ;;\n"
+    "            --silent) silent=1 ;;\n"
+    "            --output) shift; output=$1 ;;\n"
+    "        esac\n"
+    "        shift\n"
+    "    done\n"
+    '    printf \'%s %s\\n\' "$name" "$head" >> "$FIXTURE/requests"\n'
+    '    printf \'%s %s %s\\n\' "$name" "$head" "$silent" >> "$FIXTURE/meters"\n'
+    "    if [[ $name == vmlinuz && $head == 0 && ${SCENARIO-} == interrupted ]]; then\n"
+    "        return 18\n"
+    "    fi\n"
+    "    if (( head )); then\n"
+    '        printf \'Content-Length: %s\\r\\n\' "$(stat -c %s "$FIXTURE/server/$name")" > "$output"\n'
+    "    else\n"
+    '        cp "$FIXTURE/server/$name" "$output"\n'
+    "    fi\n"
+    '    printf \'200 %s 0.01\' "$(stat -c %s "$output")"\n'
+    "}\n"
+    "df() {\n"
+    '    case "${SCENARIO-}" in\n'
+    "        full) printf '0\\n' ;;\n"
+    '        *) command df "$@" ;;\n'
+    "    esac\n"
+    "}\n"
+    "shift\n"
+    'main "$FIXTURE/run" "$@"\n'
+)
 
 
 def manifest(values):
-    return "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in values.items())
+    return "".join(
+        f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in values.items()
+    )
 
 
 @pytest.fixture
@@ -68,11 +70,20 @@ def release(tmp_path):
     (tmp_path / "device").touch()
     original = {name: name.encode() for name in PAYLOADS}
     updated = dict(original, vmlinuz=b"new kernel")
-    for directory, values, version in ((usb, original, "old"), (server, updated, "new")):
+    for directory, values, version in (
+        (usb, original, "old"),
+        (server, updated, "new"),
+    ):
         for name, data in values.items():
             (directory / name).write_bytes(data)
         (directory / "SHA256SUMS").write_text(manifest(values))
-        (directory / "packages.txt").write_text(f"Build datetime: 2026-01-01T00:00:00Z\n\n{version}\n")
+        (directory / "packages.txt").write_text(
+
+                f"Build datetime: 2026-01-01T00:00:00Z\n"
+                f"\n"
+                f"{version}\n"
+
+        )
     (usb / "persistent-home-file").write_text("keep")
     return usb, server
 
@@ -101,7 +112,10 @@ def test_updates_only_changed_payload_and_preserves_home(release, tmp_path):
     assert result.returncode == 0, result.stderr
     assert_changed_preview(result.stdout)
     assert (tmp_path / "requests").read_text().splitlines() == [
-        "SHA256SUMS 0", "packages.txt 0", "vmlinuz 1", "vmlinuz 0",
+        "SHA256SUMS 0",
+        "packages.txt 0",
+        "vmlinuz 1",
+        "vmlinuz 0",
     ]
     for name in (*PAYLOADS, "packages.txt", "SHA256SUMS"):
         assert (usb / name).read_bytes() == (server / name).read_bytes()
@@ -150,12 +164,17 @@ def test_failure_preserves_usb(release, tmp_path, scenario, message):
         assert "Downloaded vmlinuz" not in result.stderr
     if scenario == "no-tty":
         assert_changed_preview(result.stdout)
-        assert (tmp_path / "requests").read_text() == "SHA256SUMS 0\npackages.txt 0\n"
+        assert (tmp_path / "requests").read_text() == (
+            "SHA256SUMS 0\n"
+            "packages.txt 0\n"
+        )
 
 
 @pytest.mark.parametrize("answer, install", [(b"n\n", False), (b"yes\n", True)])
 @pytest.mark.parametrize("inventories_match", [False, True])
-def test_interactive_confirmation(release, tmp_path, answer, install, inventories_match):
+def test_interactive_confirmation(
+    release, tmp_path, answer, install, inventories_match
+):
     usb, server = release
     if inventories_match:
         (server / "packages.txt").write_bytes((usb / "packages.txt").read_bytes())
@@ -173,9 +192,14 @@ def test_interactive_confirmation(release, tmp_path, answer, install, inventorie
         assert "Package inventories match." in result.stdout
     else:
         assert_changed_preview(result.stdout)
-    assert ((usb / "vmlinuz").read_bytes() == (server / "vmlinuz").read_bytes()) == install
+    assert (
+        (usb / "vmlinuz").read_bytes() == (server / "vmlinuz").read_bytes()
+    ) == install
     if not install:
-        assert (tmp_path / "requests").read_text() == "SHA256SUMS 0\npackages.txt 0\n"
+        assert (tmp_path / "requests").read_text() == (
+            "SHA256SUMS 0\n"
+            "packages.txt 0\n"
+        )
         assert {path.name: path.read_bytes() for path in usb.iterdir()} == original
 
 
@@ -183,8 +207,10 @@ def test_interactive_confirmation(release, tmp_path, answer, install, inventorie
     "args, base",
     [
         (("--yes",), "https://gentoo-rescue.v7k.me/gentoo-rescue/latest"),
-        (("--source", "https://mirror.example.org/rescue/", "--yes"),
-         "https://mirror.example.org/rescue"),
+        (
+            ("--source", "https://mirror.example.org/rescue/", "--yes"),
+            "https://mirror.example.org/rescue",
+        ),
     ],
 )
 def test_update_source_urls(release, tmp_path, args, base):
@@ -193,12 +219,18 @@ def test_update_source_urls(release, tmp_path, args, base):
     assert "Boot payloads to download: 1 (10 bytes total)." in result.stderr
     assert "Downloaded vmlinuz (10 bytes in 0.01 s)." in result.stderr
     assert "Verifying checksum for vmlinuz" in result.stderr
-    assert all(line.endswith(" 1") for line in (tmp_path / "meters").read_text().splitlines())
+    assert all(
+        line.endswith(" 1") for line in (tmp_path / "meters").read_text().splitlines()
+    )
     names = ["SHA256SUMS", "packages.txt", "vmlinuz", "vmlinuz"]
-    assert (tmp_path / "urls").read_text().splitlines() == [f"{base}/{name}" for name in names]
+    assert (tmp_path / "urls").read_text().splitlines() == [
+        f"{base}/{name}" for name in names
+    ]
 
 
-@pytest.mark.parametrize("args", [("--source",), ("--source", "http://mirror.example.org")])
+@pytest.mark.parametrize(
+    "args", [("--source",), ("--source", "http://mirror.example.org")]
+)
 def test_invalid_source_fails_before_network_access(release, tmp_path, args):
     result = run_update(tmp_path, "", *args)
     assert result.returncode == 1

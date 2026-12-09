@@ -50,10 +50,21 @@ class MinimalDisk(GentooStage):
         self.command(context, "wipefs", "-a", str(disk))
         self.command(context, "sgdisk", "--zap-all", str(disk))
         self.command(
-            context, "sgdisk",
-            "-n", "1:0:+1M", "-t", "1:ef02",
-            "-n", f"2:0:+{self.settings.esp_size_mib}M", "-t", "2:ef00",
-            "-n", "3:0:0", "-t", "3:8300", str(disk),
+            context,
+            "sgdisk",
+            "-n",
+            "1:0:+1M",
+            "-t",
+            "1:ef02",
+            "-n",
+            f"2:0:+{self.settings.esp_size_mib}M",
+            "-t",
+            "2:ef00",
+            "-n",
+            "3:0:0",
+            "-t",
+            "3:8300",
+            str(disk),
         )
         self.command(context, "partprobe", str(disk))
         bios, esp, root = (partition_device(disk, index) for index in (1, 2, 3))
@@ -104,20 +115,36 @@ class MinimalPackages(PackageInstallStage):
     )
 
     def install_system(self, context):
-        copy_asset("portage/package.use", Path("/etc/portage/package.use/corvus-minimal"))
-        copy_asset("portage/package.accept_keywords", Path("/etc/portage/package.accept_keywords/corvus-minimal"))
-        copy_asset("portage/busybox.config", Path("/etc/portage/savedconfig/sys-apps/busybox"))
-        self.packages(context, (
-            "sys-apps/baselayout",
-            *self.settings.system_atoms,
-            "sys-apps/util-linux",
-            "sys-fs/e2fsprogs",
-            *self.runtime_atoms,
-        ))
+        copy_asset(
+            "portage/package.use", Path("/etc/portage/package.use/corvus-minimal")
+        )
+        copy_asset(
+            "portage/package.accept_keywords",
+            Path("/etc/portage/package.accept_keywords/corvus-minimal"),
+        )
+        copy_asset(
+            "portage/busybox.config", Path("/etc/portage/savedconfig/sys-apps/busybox")
+        )
+        self.packages(
+            context,
+            (
+                "sys-apps/baselayout",
+                *self.settings.system_atoms,
+                "sys-apps/util-linux",
+                "sys-fs/e2fsprogs",
+                *self.runtime_atoms,
+            ),
+        )
         # Keep the image-specific BusyBox configuration out of the shared binpkg cache.
         self.command(
-            context, "emerge", "--ignore-default-opts", "--usepkg=n", "--getbinpkg=n",
-            "--buildpkg=n", "sys-apps/busybox", ROOT=str(context.root),
+            context,
+            "emerge",
+            "--ignore-default-opts",
+            "--usepkg=n",
+            "--getbinpkg=n",
+            "--buildpkg=n",
+            "sys-apps/busybox",
+            ROOT=str(context.root),
         )
 
         for library in ("libstdc++.so.6", "libgcc_s.so.1"):
@@ -157,7 +184,9 @@ class MinimalConfiguration(GentooStage):
             if not path.exists() and not path.is_symlink():
                 link(path, "busybox")
         link(root / "bin/sh", "busybox")
-        self.chroot(context, "/bin/sh", "-ec", 'test "$((1 + 1))" = 2 && command -v md5sum')
+        self.chroot(
+            context, "/bin/sh", "-ec", 'test "$((1 + 1))" = 2 && command -v md5sum'
+        )
         self.chroot_string(context, "/usr/sbin/lshw -version")
         self.chroot(
             context,
@@ -167,10 +196,15 @@ class MinimalConfiguration(GentooStage):
         )
 
         passwd = root / "etc/passwd"
-        write(passwd, "".join(
-            line.rsplit(":", 1)[0] + ":/bin/ash\n" if line.startswith("root:") else line
-            for line in passwd.read_text().splitlines(keepends=True)
-        ))
+        write(
+            passwd,
+            "".join(
+                line.rsplit(":", 1)[0] + ":/bin/ash\n"
+                if line.startswith("root:")
+                else line
+                for line in passwd.read_text().splitlines(keepends=True)
+            ),
+        )
         for relative in ("etc/fstab", "etc/inittab"):
             copy_asset(f"root/{relative}", root / relative)
         (root / "root").mkdir(mode=0o700, exist_ok=True)
@@ -192,7 +226,11 @@ class MinimalConfiguration(GentooStage):
             copy_asset(f"root/{relative}", root / relative)
             (root / relative).chmod(mode)
         (root / "var/log").mkdir(parents=True, exist_ok=True)
-        for relative in ("etc/rc.conf", "etc/conf.d/qemu-guest-agent", "etc/conf.d/sysklogd"):
+        for relative in (
+            "etc/rc.conf",
+            "etc/conf.d/qemu-guest-agent",
+            "etc/conf.d/sysklogd",
+        ):
             with (root / relative).open("a") as stream:
                 stream.write((ASSETS / "fragments" / relative).read_text())
         clock = root / "etc/conf.d/hwclock"
@@ -263,7 +301,11 @@ class MinimalFinalize(FinalizeStage):
         # An invalid password hash permits SSH keys without a usable password.
         # Leave the last password change blank to avoid a forced password change.
         root_shadow = (ASSETS / "root-shadow.fragment").read_text()
-        write(shadow, "".join(line for line in lines if not line.startswith("root:")) + root_shadow)
+        write(
+            shadow,
+            "".join(line for line in lines if not line.startswith("root:"))
+            + root_shadow,
+        )
         shadow.chmod(0o600)
 
     def clean(self, context):
@@ -309,7 +351,12 @@ class MinimalFinalize(FinalizeStage):
                     path.unlink()
         for directory in ("usr/share/locale", "usr/lib/locale"):
             for path in (root / directory).glob("*"):
-                if path.name not in ("en", "C", "C.utf8", "C.UTF-8") and not path.name.startswith(("en_", "en@")):
+                if path.name not in (
+                    "en",
+                    "C",
+                    "C.utf8",
+                    "C.UTF-8",
+                ) and not path.name.startswith(("en_", "en@")):
                     remove(root, str(path.relative_to(root)))
         for pattern in ("System.map-*", "config-*"):
             for path in (root / "boot").glob(pattern):
@@ -318,20 +365,36 @@ class MinimalFinalize(FinalizeStage):
 
 if __name__ == "__main__":
     settings = Settings(
-        name=NAME, libc="musl", init="openrc",
+        name=NAME,
+        libc="musl",
+        init="openrc",
         disk=Path(os.environ.get("TARGET_DISK", "/dev/vdb")),
         cache=Path(os.environ.get("IMAGE_CACHE", "/mnt/corvus-cache")),
-        kernel_config=Path(os.environ.get("KERNEL_CONFIG", "/run/corvus-kernel-config")),
+        kernel_config=Path(
+            os.environ.get("KERNEL_CONFIG", "/run/corvus-kernel-config")
+        ),
         esp_size_mib=1,
         use_binary=os.environ.get("USEPKG", "true") == "true",
         fetch_binary=os.environ.get("GETBINPKG", "true") == "true",
     )
     context = BuildContext(Path(os.environ.get("IMAGE_ROOT", "/mnt/sysroot")).resolve())
-    recipe = ImageRecipe([stage(settings) for stage in (
-        CachedWorkspaceStage, CachedRepositoryStage, NativeBuilderProfileStage,
-        MinimalDisk, ChrootEnvironmentStage, MinimalPackages, KernelStage,
-        MinimalConfiguration, MinimalBootloader, MinimalFinalize,
-    )])
+    recipe = ImageRecipe(
+        [
+            stage(settings)
+            for stage in (
+                CachedWorkspaceStage,
+                CachedRepositoryStage,
+                NativeBuilderProfileStage,
+                MinimalDisk,
+                ChrootEnvironmentStage,
+                MinimalPackages,
+                KernelStage,
+                MinimalConfiguration,
+                MinimalBootloader,
+                MinimalFinalize,
+            )
+        ]
+    )
     manager = BuildManager()
     if os.environ.get("IMAGE_BUILD_PLAN") == "1":
         print("\n".join(manager.plan(recipe, context)))

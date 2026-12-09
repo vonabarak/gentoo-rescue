@@ -120,38 +120,39 @@ def publish(work, raw_path, image, files, manifests):
     try:
         transfer(work, raw_path, stage, files)
         remote(
-            """
-set -eu
-directory=$1 stage=$2
-shift 2
-(cd "$stage"; for manifest in "$@"; do sha256sum --strict -c -- "$manifest"; done)
-chmod 0755 -- "$stage"
-chmod 0644 -- "$stage"/*
-exec 9>"$directory/.publish.lock"
-flock -x 9
-# Remember the active release until the new symlink is in place.
-if [[ -e "$directory/latest" && ! -L "$directory/latest" ]]; then
-    echo "latest is not a symlink" >&2
-    exit 1
-fi
-stamp=$(date -u +%Y%m%dT%H%M%S%6NZ)
-destination="$directory/$stamp"
-test ! -e "$destination"
-link="$stage.link"
-trap 'rm -f -- "$link"' EXIT
-ln -s -- "$stamp" "$link"
-mv -T -- "$stage" "$destination"
-if ! mv -fT -- "$link" "$directory/latest"; then
-    rm -rf -- "$destination"
-    exit 1
-fi
-for release in "$directory"/*; do
-    name=${release##*/}
-    if [[ "$name" != "$stamp" && "$name" =~ ^[0-9]{8}T[0-9]{12}Z$ && -d "$release" && ! -L "$release" ]]; then
-        rm -rf -- "$release"
-    fi
-done
-""",
+            (
+                "\n"
+                "set -eu\n"
+                "directory=$1 stage=$2\n"
+                "shift 2\n"
+                '(cd "$stage"; for manifest in "$@"; do sha256sum --strict -c -- "$manifest"; done)\n'
+                'chmod 0755 -- "$stage"\n'
+                'chmod 0644 -- "$stage"/*\n'
+                'exec 9>"$directory/.publish.lock"\n'
+                "flock -x 9\n"
+                "# Remember the active release until the new symlink is in place.\n"
+                'if [[ -e "$directory/latest" && ! -L "$directory/latest" ]]; then\n'
+                '    echo "latest is not a symlink" >&2\n'
+                "    exit 1\n"
+                "fi\n"
+                "stamp=$(date -u +%Y%m%dT%H%M%S%6NZ)\n"
+                'destination="$directory/$stamp"\n'
+                'test ! -e "$destination"\n'
+                'link="$stage.link"\n'
+                "trap 'rm -f -- \"$link\"' EXIT\n"
+                'ln -s -- "$stamp" "$link"\n'
+                'mv -T -- "$stage" "$destination"\n'
+                'if ! mv -fT -- "$link" "$directory/latest"; then\n'
+                '    rm -rf -- "$destination"\n'
+                "    exit 1\n"
+                "fi\n"
+                'for release in "$directory"/*; do\n'
+                "    name=${release##*/}\n"
+                '    if [[ "$name" != "$stamp" && "$name" =~ ^[0-9]{8}T[0-9]{12}Z$ && -d "$release" && ! -L "$release" ]]; then\n'
+                '        rm -rf -- "$release"\n'
+                "    fi\n"
+                "done\n"
+            ),
             directory,
             stage,
             *manifests,
@@ -181,11 +182,23 @@ def prepare_reusable(work, image_name):
     if info["format"] != "qcow2":
         raise ValueError(f"{path} must be a qcow2 image")
     filename = f"{image_name}.qcow2"
-    if info.get("backing-filename") or info.get("format-specific", {}).get("data", {}).get("data-file"):
+    if info.get("backing-filename") or info.get("format-specific", {}).get(
+        "data", {}
+    ).get("data-file"):
         staged = work / filename
         report(f"Preparing a standalone download from {path}")
         subprocess.run(
-            ["qemu-img", "convert", "-f", "qcow2", "-O", "qcow2", "-c", str(path), str(staged)],
+            [
+                "qemu-img",
+                "convert",
+                "-f",
+                "qcow2",
+                "-O",
+                "qcow2",
+                "-c",
+                str(path),
+                str(staged),
+            ],
             check=True,
         )
         path = staged

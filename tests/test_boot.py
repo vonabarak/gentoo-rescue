@@ -158,8 +158,8 @@ async def check_vm(vm, downs):
                 "touch /root/.boot-write-test"
             )
             await console.command(
-                'test -x /usr/local/sbin/rescue-update && '
-                '! rescue-update --yes > /tmp/update-error 2>&1 && '
+                "test -x /usr/local/sbin/rescue-update && "
+                "! rescue-update --yes > /tmp/update-error 2>&1 && "
                 "grep -Fq 'Boot using Gentoo rescue (copy to RAM)' /tmp/update-error"
             )
             if downs == 0:
@@ -182,68 +182,70 @@ async def check_vm(vm, downs):
 
 async def check_rescue_chroot(console):
     await console.command(
-        r'''set -e
-work=$(mktemp -d)
-loop=
-cleanup_chroot_test() {
-    if mountpoint -q /mnt/gentoo; then umount /mnt/gentoo; fi
-    if [ -n "$loop" ]; then losetup -d "$loop"; fi
-    rm -rf "$work"
-}
-trap cleanup_chroot_test EXIT
-truncate -s 64M "$work/root.img"
-loop=$(losetup --find --show "$work/root.img")
-mkfs.ext4 -q "$loop"
-mkdir -p /mnt/gentoo
-mount "$loop" /mnt/gentoo
-mkdir /mnt/gentoo/{proc,sys,dev,root}
-ldd /bin/bash | awk '{for (i=1; i<=NF; i++) if ($i ~ /^\//) print $i}' > "$work/libs"
-cp -L --parents /bin/bash /mnt/gentoo
-while read -r lib; do cp -L --parents "$lib" /mnt/gentoo; done < "$work/libs"
-printf 'chroot fixture\n' > /mnt/gentoo/marker
-check='[[ -f /marker && -r /proc/self/status && -d /sys/class && -c /dev/pts/ptmx ]]'
-printf '%s\n' "$check" | rescue-chroot
-mountpoint -q /mnt/gentoo
-for dir in proc sys dev; do
-    if mountpoint -q "/mnt/gentoo/$dir"; then exit 1; fi
-done
-umount /mnt/gentoo
-printf '%s\n' "$check" | rescue-chroot "$loop"
-if mountpoint -q /mnt/gentoo; then exit 1; fi''',
+        (
+            "set -e\n"
+            "work=$(mktemp -d)\n"
+            "loop=\n"
+            "cleanup_chroot_test() {\n"
+            "    if mountpoint -q /mnt/gentoo; then umount /mnt/gentoo; fi\n"
+            '    if [ -n "$loop" ]; then losetup -d "$loop"; fi\n'
+            '    rm -rf "$work"\n'
+            "}\n"
+            "trap cleanup_chroot_test EXIT\n"
+            'truncate -s 64M "$work/root.img"\n'
+            'loop=$(losetup --find --show "$work/root.img")\n'
+            'mkfs.ext4 -q "$loop"\n'
+            "mkdir -p /mnt/gentoo\n"
+            'mount "$loop" /mnt/gentoo\n'
+            "mkdir /mnt/gentoo/{proc,sys,dev,root}\n"
+            "ldd /bin/bash | awk '{for (i=1; i<=NF; i++) if ($i ~ /^\\//) print $i}' > \"$work/libs\"\n"
+            "cp -L --parents /bin/bash /mnt/gentoo\n"
+            'while read -r lib; do cp -L --parents "$lib" /mnt/gentoo; done < "$work/libs"\n'
+            "printf 'chroot fixture\\n' > /mnt/gentoo/marker\n"
+            "check='[[ -f /marker && -r /proc/self/status && -d /sys/class && -c /dev/pts/ptmx ]]'\n"
+            "printf '%s\\n' \"$check\" | rescue-chroot\n"
+            "mountpoint -q /mnt/gentoo\n"
+            "for dir in proc sys dev; do\n"
+            '    if mountpoint -q "/mnt/gentoo/$dir"; then exit 1; fi\n'
+            "done\n"
+            "umount /mnt/gentoo\n"
+            'printf \'%s\\n\' "$check" | rescue-chroot "$loop"\n'
+            "if mountpoint -q /mnt/gentoo; then exit 1; fi"
+        ),
         timeout=60,
     )
 
 
 async def check_ram_update(console):
     await console.command(
-        'carrier=$(blkid -L rescue-data) && mkdir -p /tmp/update-carrier && '
+        "carrier=$(blkid -L rescue-data) && mkdir -p /tmp/update-carrier && "
         'mount "$carrier" /tmp/update-carrier && '
-        'rm /tmp/update-carrier/vmlinuz /tmp/update-carrier/SHA256SUMS '
-        '/tmp/update-carrier/packages.txt && '
-        'umount /tmp/update-carrier'
+        "rm /tmp/update-carrier/vmlinuz /tmp/update-carrier/SHA256SUMS "
+        "/tmp/update-carrier/packages.txt && "
+        "umount /tmp/update-carrier"
     )
     # Serve the RAM-boot files as a fixture while exercising actual disk mounts.
     await console.command(
-        f'export UPDATE_FIXTURE={MEDIA}; '
-        'curl() { local name=${!#} out head=0; name=${name##*/}; '
+        f"export UPDATE_FIXTURE={MEDIA}; "
+        "curl() { local name=${!#} out head=0; name=${name##*/}; "
         'while (( $# )); do case "$1" in '
-        '--output) shift; out=$1 ;; --head) head=1 ;; esac; shift; done; '
+        "--output) shift; out=$1 ;; --head) head=1 ;; esac; shift; done; "
         'if (( head )); then printf "Content-Length: %s\\r\\n" '
         '"$(stat -c %s "$UPDATE_FIXTURE/$name")" > "$out"; '
         'else cp "$UPDATE_FIXTURE/$name" "$out"; fi && printf "200 0 0.01"; }; '
-        'export -f curl; rescue-update --yes',
+        "export -f curl; rescue-update --yes",
         timeout=120,
     )
     await console.command(
         'carrier=$(blkid -L rescue-data) && ! findmnt -n -S "$carrier" && '
         'mount -o ro "$carrier" /tmp/update-carrier && '
-        f'cmp {MEDIA}/vmlinuz /tmp/update-carrier/vmlinuz && '
-        f'cmp {MEDIA}/SHA256SUMS /tmp/update-carrier/SHA256SUMS && '
-        f'cmp {MEDIA}/packages.txt /tmp/update-carrier/packages.txt && '
+        f"cmp {MEDIA}/vmlinuz /tmp/update-carrier/vmlinuz && "
+        f"cmp {MEDIA}/SHA256SUMS /tmp/update-carrier/SHA256SUMS && "
+        f"cmp {MEDIA}/packages.txt /tmp/update-carrier/packages.txt && "
         'test "$(cat /tmp/update-carrier/.boot-test)" = rescue-marker && '
-        'test ! -e /tmp/update-carrier/.boot-write-test && '
-        '(cd /tmp/update-carrier && sha256sum --check SHA256SUMS) && '
-        'umount /tmp/update-carrier',
+        "test ! -e /tmp/update-carrier/.boot-write-test && "
+        "(cd /tmp/update-carrier && sha256sum --check SHA256SUMS) && "
+        "umount /tmp/update-carrier",
         timeout=120,
     )
 
@@ -264,8 +266,9 @@ def test_minimal_boot(uefi, with_nic):
 async def check_minimal_boot(image, uefi, with_nic):
     socket = os.environ.get("CORVUS_SOCKET")
     connection = (
-        {"unix_socket": socket} if socket else
-        {"host": os.environ.get("CORVUS_HOST", "127.0.0.1")}
+        {"unix_socket": socket}
+        if socket
+        else {"host": os.environ.get("CORVUS_HOST", "127.0.0.1")}
     )
     async with AsyncClient(
         **connection, port=int(os.environ.get("CORVUS_PORT", "9876"))
@@ -273,16 +276,35 @@ async def check_minimal_boot(image, uefi, with_nic):
         name = f"minimal-it-{uuid.uuid4().hex}"
         disk = await client.disks.get(image)
         drives = [
-            {"diskImage": (await disk.show()).id, "interface": "virtio", "strategy": "overlay"},
+            {
+                "diskImage": (await disk.show()).id,
+                "interface": "virtio",
+                "strategy": "overlay",
+            },
         ]
         if uefi:
-            drives.extend([
-                {"diskImage": "ovmf-code", "interface": "pflash",
-                 "strategy": "direct", "readOnly": True},
-                {"diskImage": "ovmf-vars", "interface": "pflash", "strategy": "clone"},
-            ])
+            drives.extend(
+                [
+                    {
+                        "diskImage": "ovmf-code",
+                        "interface": "pflash",
+                        "strategy": "direct",
+                        "readOnly": True,
+                    },
+                    {
+                        "diskImage": "ovmf-vars",
+                        "interface": "pflash",
+                        "strategy": "clone",
+                    },
+                ]
+            )
         config = {
-            "name": name, "headless": True, "cpuCount": 1, "ram": "512M", "guestAgent": True, "drives": drives,
+            "name": name,
+            "headless": True,
+            "cpuCount": 1,
+            "ram": "512M",
+            "guestAgent": True,
+            "drives": drives,
         }
         if with_nic:
             config["networkInterfaces"] = [{"network": "corvus"}]
@@ -310,50 +332,56 @@ async def check_minimal_vm(vm, second_boot, with_nic):
         check_output = console.output[check:remount]
         assert b"corvus-root:" in check_output or b"/dev/vda3:" in check_output
         assert b"syntax error" not in console.output
-        command = """test "$(readlink /bin/sh)" = busybox &&
-            test "$(rc-status -r)" = default &&
-            test -d /sys/class && test -c /dev/pts/ptmx &&
-            grep -Eq '(^| )net[.]ifnames=0( |$)' /proc/cmdline &&
-            grep -Eq '^[^ ]+ / ext4 rw[, ]' /proc/mounts &&
-            test "$(blockdev --getsize64 /dev/vda2)" = 1048576 &&
-            test "$(blkid -s TYPE -o value /dev/vda2)" = vfat &&
-            test "$(blkid -s TYPE -o value /dev/vda3)" = ext4 &&
-            grep -q '^root:[*]::' /etc/shadow &&
-            grep -Eq '^/dev/vda3 / ext4 defaults 0 1$' /etc/fstab &&
-            rc-service fsck status &&
-            ! findmnt -rn -S /dev/vda2 &&
-            ! id corvus &&
-            test ! -e /home/corvus &&
-            command -v doas &&
-            test ! -e /etc/doas.conf &&
-            test "$(hostname)" != corvus-test-vm &&
-            test -f /etc/ssh/ssh_host_ed25519_key &&
-            sshd -T | grep -Fix 'authenticationmethods publickey' &&
-            sshd -T | grep -Eix 'permitrootlogin (prohibit-password|without-password)' &&
-            test ! -e /root/.ssh/authorized_keys &&
-            command -v nslookup &&
-            lshw -version &&
-            for tool in fsck e2fsck fsck.ext4 mkfs.ext4; do
-                command -v "$tool" || exit 1
-            done &&
-            for tool in bash emerge gcc ld make; do
-                if command -v "$tool"; then exit 1; fi
-            done"""
+        command = (
+            'test "$(readlink /bin/sh)" = busybox &&\n'
+            '            test "$(rc-status -r)" = default &&\n'
+            "            test -d /sys/class && test -c /dev/pts/ptmx &&\n"
+            "            grep -Eq '(^| )net[.]ifnames=0( |$)' /proc/cmdline &&\n"
+            "            grep -Eq '^[^ ]+ / ext4 rw[, ]' /proc/mounts &&\n"
+            '            test "$(blockdev --getsize64 /dev/vda2)" = 1048576 &&\n'
+            '            test "$(blkid -s TYPE -o value /dev/vda2)" = vfat &&\n'
+            '            test "$(blkid -s TYPE -o value /dev/vda3)" = ext4 &&\n'
+            "            grep -q '^root:[*]::' /etc/shadow &&\n"
+            "            grep -Eq '^/dev/vda3 / ext4 defaults 0 1$' /etc/fstab &&\n"
+            "            rc-service fsck status &&\n"
+            "            ! findmnt -rn -S /dev/vda2 &&\n"
+            "            ! id corvus &&\n"
+            "            test ! -e /home/corvus &&\n"
+            "            command -v doas &&\n"
+            "            test ! -e /etc/doas.conf &&\n"
+            '            test "$(hostname)" != corvus-test-vm &&\n'
+            "            test -f /etc/ssh/ssh_host_ed25519_key &&\n"
+            "            sshd -T | grep -Fix 'authenticationmethods publickey' &&\n"
+            "            sshd -T | grep -Eix 'permitrootlogin (prohibit-password|without-password)' &&\n"
+            "            test ! -e /root/.ssh/authorized_keys &&\n"
+            "            command -v nslookup &&\n"
+            "            lshw -version &&\n"
+            "            for tool in fsck e2fsck fsck.ext4 mkfs.ext4; do\n"
+            '                command -v "$tool" || exit 1\n'
+            "            done &&\n"
+            "            for tool in bash emerge gcc ld make; do\n"
+            '                if command -v "$tool"; then exit 1; fi\n'
+            "            done"
+        )
         result = await vm.guest_exec(f"/bin/sh -ec {shlex.quote(command)}")
         assert result.exit_code == 0, result
         if with_nic:
-            command = """rc-service dhcpcd status &&
-                for attempt in 1 2 3 4 5 6 7 8 9 10; do
-                    if ip -4 -o addr show dev eth0 scope global | grep -q ' inet '; then
-                        exit 0
-                    fi
-                    sleep 1
-                done
-                exit 1"""
+            command = (
+                "rc-service dhcpcd status &&\n"
+                "                for attempt in 1 2 3 4 5 6 7 8 9 10; do\n"
+                "                    if ip -4 -o addr show dev eth0 scope global | grep -q ' inet '; then\n"
+                "                        exit 0\n"
+                "                    fi\n"
+                "                    sleep 1\n"
+                "                done\n"
+                "                exit 1"
+            )
         else:
-            command = """test "$(ls /sys/class/net)" = lo &&
-                ! pgrep -x dhcpcd &&
-                if rc-service dhcpcd status; then exit 1; else test "$?" -eq 3; fi"""
+            command = (
+                'test "$(ls /sys/class/net)" = lo &&\n'
+                "                ! pgrep -x dhcpcd &&\n"
+                '                if rc-service dhcpcd status; then exit 1; else test "$?" -eq 3; fi'
+            )
         result = await vm.guest_exec(f"/bin/sh -ec {shlex.quote(command)}")
         assert result.exit_code == 0, result
         marker = "test -f /root/.boot-test" if second_boot else "touch /root/.boot-test"

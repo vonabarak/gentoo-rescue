@@ -179,8 +179,10 @@ class RescueRepositoryStage(CachedRepositoryStage):
         mask = Path("/etc/portage/package.mask/zz-rescue-kernel")
         mask.parent.mkdir(parents=True, exist_ok=True)
         mask.write_text(
-            "<sys-kernel/gentoo-sources-6.18\n"
-            ">=sys-kernel/gentoo-sources-6.19_rc0\n"
+
+                "<sys-kernel/gentoo-sources-6.18\n"
+                ">=sys-kernel/gentoo-sources-6.19_rc0\n"
+
         )
         os.environ["ACCEPT_KEYWORDS"] = "amd64"
 
@@ -440,9 +442,10 @@ class RescueKernelStage(GentooStage):
         kernel = image.removeprefix("vmlinuz-")
         validate_kernel(kernel)
         config = root / f"boot/config-{kernel}"
-        if not (root / "boot" / image).is_file() or not (
-            root / "lib/modules" / kernel / "modules.builtin"
-        ).is_file():
+        if (
+            not (root / "boot" / image).is_file()
+            or not (root / "lib/modules" / kernel / "modules.builtin").is_file()
+        ):
             raise ValueError(f"Incomplete kernel installation for {kernel}")
         options = config.read_text().splitlines()
         for option in [
@@ -587,17 +590,26 @@ class RescueCleanupStage(FinalizeStage):
         environment = dict(os.environ)
         environment.pop("SYSROOT", None)
         target = str(context.root)
-        trees = portage.create_trees(config_root="/", target_root=target, env=environment)
+        trees = portage.create_trees(
+            config_root="/", target_root=target, env=environment
+        )
         packages = trees[target.rstrip("/") + "/"]["vartree"].dbapi.cpv_all()
         if not packages:
-            raise ValueError(f"No installed packages found in {context.root / 'var/db/pkg'}")
+            raise ValueError(
+                f"No installed packages found in {context.root / 'var/db/pkg'}"
+            )
         rows = []
         for cpv in packages:
             category, package, _, _ = catpkgsplit(cpv)
             name = f"{category}/{package}"
             rows.append((name, cpv.removeprefix(name + "-")))
-        build_time = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
-        report = f"Build datetime: {build_time}\n\n"
+        build_time = (
+            datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+        )
+        report = (
+            f"Build datetime: {build_time}\n"
+            f"\n"
+        )
         report += "".join(f"{name} {version}\n" for name, version in sorted(rows))
         destination = Path(str(context.artifacts["media"])) / "packages.txt"
         destination.write_text(report, encoding="utf-8")

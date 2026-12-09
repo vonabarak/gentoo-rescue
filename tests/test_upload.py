@@ -64,7 +64,10 @@ def test_transfer(tmp_path, monkeypatch, capsys, fail):
                 *upload.MANIFESTS,
             )
         ]
-    assert "50%\n 100%\n" in capsys.readouterr().out
+    assert (
+        "50%\n"
+        " 100%\n"
+    ) in capsys.readouterr().out
     assert shlex.split(scp.call_args_list[0].args[0][3])[:2] == ["scp", str(path)]
 
 
@@ -91,14 +94,21 @@ def test_transfer_relays_terminal_meter_to_captured_output(
 ):
     fake_scp = tmp_path / "scp"
     fake_scp.write_text(
-        "#!/bin/sh\ntest -t 1 || exit 1\nprintf '\\r 25%%\\r 100%%\\n'\n"
+
+            "#!/bin/sh\n"
+            "test -t 1 || exit 1\n"
+            "printf '\\r 25%%\\r 100%%\\n'\n"
+
     )
     fake_scp.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
 
     upload.transfer(tmp_path, tmp_path / "corvus.raw", upload.PUBLIC, (upload.RAW,))
 
-    assert "25%\n 100%\n" in capsys.readouterr().out
+    assert (
+        "25%\n"
+        " 100%\n"
+    ) in capsys.readouterr().out
 
 
 def test_transfer_preserves_native_terminal_output(tmp_path, monkeypatch):
@@ -160,7 +170,10 @@ def test_publish_retains_one_release(tmp_path, monkeypatch):
     assert (active / artifact).read_bytes() == b"second"
 
 
-@pytest.mark.skipif(not shutil.which("qemu-img") or not shutil.which("qemu-io"), reason="requires QEMU disk tools")
+@pytest.mark.skipif(
+    not shutil.which("qemu-img") or not shutil.which("qemu-io"),
+    reason="requires QEMU disk tools",
+)
 @pytest.mark.parametrize("backed", [False, True])
 def test_reusable_download_is_standalone(tmp_path, monkeypatch, backed):
     import json
@@ -168,24 +181,39 @@ def test_reusable_download_is_standalone(tmp_path, monkeypatch, backed):
 
     source = tmp_path / "base.qcow2"
     subprocess.run(["qemu-img", "create", "-f", "qcow2", source, "1M"], check=True)
-    subprocess.run(["qemu-io", "-f", "qcow2", "-c", "write -P 0x42 0 512", source], check=True)
+    subprocess.run(
+        ["qemu-io", "-f", "qcow2", "-c", "write -P 0x42 0 512", source], check=True
+    )
     if backed:
         for name in ("cloudinit", "builder"):
             overlay = tmp_path / f"{name}.qcow2"
             subprocess.run(
-                ["qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b", source, overlay],
+                [
+                    "qemu-img",
+                    "create",
+                    "-f",
+                    "qcow2",
+                    "-F",
+                    "qcow2",
+                    "-b",
+                    source,
+                    overlay,
+                ],
                 check=True,
             )
             source = overlay
         subprocess.run(
-            ["qemu-io", "-f", "qcow2", "-c", "write -P 0x99 512 512", source], check=True
+            ["qemu-io", "-f", "qcow2", "-c", "write -P 0x99 512 512", source],
+            check=True,
         )
 
     monkeypatch.setattr(upload, "connect", lambda: nullcontext(object()))
     monkeypatch.setattr(
-        upload, "resolve_image",
+        upload,
+        "resolve_image",
         lambda client, selector: (
-            SimpleNamespace(name="node"), SimpleNamespace(format="qcow2"),
+            SimpleNamespace(name="node"),
+            SimpleNamespace(format="qcow2"),
             SimpleNamespace(file_path=str(source)),
         ),
     )
@@ -193,7 +221,9 @@ def test_reusable_download_is_standalone(tmp_path, monkeypatch, backed):
     work.mkdir()
     path, files, manifests = upload.prepare_reusable(work, "test-image")
     assert path == (work / "test-image.qcow2" if backed else source)
-    info = json.loads(subprocess.check_output(["qemu-img", "info", "--output=json", path]))
+    info = json.loads(
+        subprocess.check_output(["qemu-img", "info", "--output=json", path])
+    )
     assert "backing-filename" not in info
     subprocess.run(["qemu-img", "compare", source, path], check=True)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()

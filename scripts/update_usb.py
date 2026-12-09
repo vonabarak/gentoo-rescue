@@ -24,7 +24,9 @@ def source_checksums(source):
         try:
             mode = path.lstat().st_mode
         except FileNotFoundError as exc:
-            raise ValueError(f"Missing {path}. Run python3 scripts/build.py export to prepare the source.") from exc
+            raise ValueError(
+                f"Missing {path}. Run python3 scripts/build.py export to prepare the source."
+            ) from exc
         if not stat.S_ISREG(mode):
             raise ValueError(f"Expected a regular file at {path}")
 
@@ -94,7 +96,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("device", type=Path, help="whole USB block device")
     parser.add_argument(
-        "--source", type=Path, default=Path("build/gentoo-rescue"),
+        "--source",
+        type=Path,
+        default=Path("build/gentoo-rescue"),
         help="exported payload directory (default: build/gentoo-rescue)",
     )
     args = parser.parse_args()

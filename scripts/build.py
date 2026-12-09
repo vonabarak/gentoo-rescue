@@ -17,7 +17,10 @@ MINIMAL = "gentoo-musl-openrc-minimal"
 MINIMAL_RECIPE = "musl-openrc-minimal"
 FLAVORS = ("glibc-systemd", "musl-openrc")
 GROUPS = tuple(
-    tuple(f"gentoo-{flavor}-{variant}" for variant in ("builder", "headless", "headless-cloudinit"))
+    tuple(
+        f"gentoo-{flavor}-{variant}"
+        for variant in ("builder", "headless", "headless-cloudinit")
+    )
     for flavor in FLAVORS
 )
 BUILD_ORDER = (
@@ -29,7 +32,11 @@ BUILD_ORDER = (
     NODE_BASE,
 )
 BUILD_IMAGES = (*BUILD_ORDER, NODE_FULL)
-OUTPUTS = (f"disk:{RESCUE}:latest", "template:gentoo-rescue-bake", "template:gentoo-rescue")
+OUTPUTS = (
+    f"disk:{RESCUE}:latest",
+    "template:gentoo-rescue-bake",
+    "template:gentoo-rescue",
+)
 
 
 def run(*command, **kwargs):
@@ -73,7 +80,9 @@ def submit(recipe, policy, selected=None):
         "cache_dir": os.environ.get("GENTOO_CACHE_DIR", "/data/corvus-cache"),
         "USEPKG": os.environ.get("USEPKG", "true"),
         "GETBINPKG": os.environ.get("GETBINPKG", "true"),
-        "portage_keyserver": os.environ.get("GENTOO_KEYSERVER", "hkps://keys.gentoo.org"),
+        "portage_keyserver": os.environ.get(
+            "GENTOO_KEYSERVER", "hkps://keys.gentoo.org"
+        ),
     }
     if rescue:
         variables.update(
@@ -93,15 +102,26 @@ def submit(recipe, policy, selected=None):
 
             document = yaml.safe_load(pipeline.read_text(encoding="utf-8"))
             document["pipeline"] = [
-                step for step in document["pipeline"]
+                step
+                for step in document["pipeline"]
                 if "build" not in step or step["build"]["name"] == selected
             ]
             if not any("build" in step for step in document["pipeline"]):
                 raise ValueError(f"{selected} is missing from {recipe}.yml")
-            pipeline.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
-            script = "build-cloudinit.py" if selected.endswith("-cloudinit") else "build-base.py"
+            pipeline.write_text(
+                yaml.safe_dump(document, sort_keys=False), encoding="utf-8"
+            )
+            script = (
+                "build-cloudinit.py"
+                if selected.endswith("-cloudinit")
+                else "build-base.py"
+            )
         bundles(directory, rescue, script)
-        args = [arg for key, value in variables.items() for arg in ("--var", f"{key}={value}")]
+        args = [
+            arg
+            for key, value in variables.items()
+            for arg in ("--var", f"{key}={value}")
+        ]
         crv("build", pipeline, *args, "--wait")
 
 
@@ -122,7 +142,9 @@ def build(image, policy):
     builder, base, seed = next(group for group in GROUPS if image in group)
     if image == builder:
         if not present(seed):
-            raise ValueError(f"{builder} requires the registered bootstrap seed {seed}:latest")
+            raise ValueError(
+                f"{builder} requires the registered bootstrap seed {seed}:latest"
+            )
         submit(builder.removeprefix("gentoo-"), policy)
         return
     ensure(builder)
@@ -159,9 +181,9 @@ def main():
     commands.add_parser("build", help="build one image or all images").add_argument(
         "image", nargs="?", choices=BUILD_IMAGES
     )
-    commands.add_parser("rebuild", help="force a new version of one image").add_argument(
-        "image", choices=BUILD_IMAGES
-    )
+    commands.add_parser(
+        "rebuild", help="force a new version of one image"
+    ).add_argument("image", choices=BUILD_IMAGES)
     publish = commands.add_parser("upload", help="upload registered images")
     publish.add_argument("image", nargs="?", choices=BUILD_ORDER)
     publish.add_argument("--all", action="store_true", help="upload all release images")
@@ -191,7 +213,7 @@ def main():
     if command == "upload" and args.all and args.image:
         parser.error("upload accepts either IMAGE or --all")
     try:
-        if command is None or command == "build" and args.image is None:
+        if command is None or (command == "build" and args.image is None):
             build_all(policy)
             if command is None:
                 for image in BUILD_ORDER:
@@ -218,7 +240,11 @@ def main():
             directory = RECIPES / (MINIMAL_RECIPE if image == MINIMAL else image)
             bundles(directory, rescue=image == RESCUE)
             if command == "plan":
-                python("-I", directory / "build.pyz", env={**os.environ, "IMAGE_BUILD_PLAN": "1"})
+                python(
+                    "-I",
+                    directory / "build.pyz",
+                    env={**os.environ, "IMAGE_BUILD_PLAN": "1"},
+                )
         elif command == "export":
             export_helper()
             python(ROOT / "scripts/export.py", output)
@@ -228,13 +254,20 @@ def main():
             except FileNotFoundError:
                 pass
         elif command in ("test", "test-integration"):
-            python("-m", "pytest", "-m", "integration" if command == "test-integration" else "not integration")
+            python(
+                "-m",
+                "pytest",
+                "-m",
+                "integration" if command == "test-integration" else "not integration",
+            )
         elif command == "usb-write":
             python(ROOT / "scripts/write_usb.py", args.device)
         elif command == "usb-update":
             python(ROOT / "scripts/update_usb.py", args.device, "--source", output)
     except subprocess.CalledProcessError as exc:
-        parser.exit(exc.returncode if exc.returncode > 0 else 128 - exc.returncode, f"{exc}\n")
+        parser.exit(
+            exc.returncode if exc.returncode > 0 else 128 - exc.returncode, f"{exc}\n"
+        )
     except (OSError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")
     except KeyboardInterrupt:

@@ -1,13 +1,6 @@
 import os
 from pathlib import Path
 
-from imgkiln.core import BuildContext, BuildManager, ImageRecipe
-from imgkiln.gentoo import (
-    ChrootEnvironmentStage,
-    KernelStage,
-    Settings,
-    WorkspaceStage,
-)
 from rescue_stages import (
     ASSETS,
     RescueBootloaderStage,
@@ -18,6 +11,14 @@ from rescue_stages import (
     RescuePackStage,
     RescueRepositoryStage,
     RescueRuntimeStage,
+)
+
+from imgkiln.core import BuildContext, BuildManager, ImageRecipe
+from imgkiln.gentoo import (
+    ChrootEnvironmentStage,
+    KernelStage,
+    Settings,
+    WorkspaceStage,
 )
 
 

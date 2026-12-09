@@ -7,12 +7,12 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+import yaml
+
 from imgkiln.bundle import bundle
 from imgkiln.core import BuildContext
 from imgkiln.gentoo import Settings
 from imgkiln.gentoo.cloudinit import CloudInitStage
-
-import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 DIRECTORY = ROOT / "recipes"

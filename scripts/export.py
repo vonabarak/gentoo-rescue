@@ -8,8 +8,8 @@ import re
 import tempfile
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 import capnp
 from corvus_client import Client, CorvusError, GuestAgentError, InvalidTransition
@@ -116,7 +116,11 @@ def resolve_image(client: Client, selector: str = IMAGE):
 
 
 def download_payloads(
-    client: Client, work: Path, node, image, *,
+    client: Client,
+    work: Path,
+    node,
+    image,
+    *,
     progress: Callable[[str], None] | None = None,
     require_inventory: bool = False,
 ) -> tuple[str, ...]:
@@ -162,9 +166,13 @@ def download_payloads(
             vm.download_to_file(inventory, work / INVENTORY)
             return (*PAYLOADS, INVENTORY, MANIFEST)
         if result.exit_code != 3:
-            raise ValueError(f"Invalid package inventory at {inventory} (exit {result.exit_code})")
+            raise ValueError(
+                f"Invalid package inventory at {inventory} (exit {result.exit_code})"
+            )
         if require_inventory:
-            raise ValueError(f"{IMAGE} lacks {INVENTORY}. Publish a rebuilt image first.")
+            raise ValueError(
+                f"{IMAGE} lacks {INVENTORY}. Publish a rebuilt image first."
+            )
         return FILES
     except BaseException as exc:
         failure = exc

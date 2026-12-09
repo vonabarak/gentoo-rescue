@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 import yaml
+
 from imgkiln.core import BuildContext, BuildManager, CommandRunner
 from imgkiln.gentoo import Settings
 from imgkiln.gentoo.packages import GlibcPackageInstallStage
@@ -137,7 +138,9 @@ def test_rescue_grub_uses_validated_carrier_uuid(
 
 def test_cleanup_does_not_publish_image(tmp_path: Path, rescue: ModuleType) -> None:
     context = BuildContext(
-        tmp_path, Mock(spec=CommandRunner), artifacts={"kernel": "6.12-gentoo", "media": tmp_path}
+        tmp_path,
+        Mock(spec=CommandRunner),
+        artifacts={"kernel": "6.12-gentoo", "media": tmp_path},
     )
     stage = rescue.RescueCleanupStage(Settings(Path("/dev/vdb"), tmp_path, None))
     residue = (
@@ -285,7 +288,9 @@ def test_recipe_matches_installed_schema():
 
 
 @pytest.mark.parametrize("use_tmpfs", [False, True])
-def test_rescue_disk_mounts(tmp_path: Path, rescue: ModuleType, use_tmpfs: bool) -> None:
+def test_rescue_disk_mounts(
+    tmp_path: Path, rescue: ModuleType, use_tmpfs: bool
+) -> None:
     root = tmp_path / "sysroot"
     root.mkdir()
     context = BuildContext(root)
@@ -298,10 +303,14 @@ def test_rescue_disk_mounts(tmp_path: Path, rescue: ModuleType, use_tmpfs: bool)
 
     expected = []
     if use_tmpfs:
-        expected.append(("mount", "-t", "tmpfs", "-o", "size=16G,mode=0755", "tmpfs", str(root)))
-    expected.extend([
-        ("mount", "/dev/vdb3", str(root / ".rescue-media")),
-        ("mount", "/dev/vdb2", str(root / ".rescue-esp")),
-    ])
+        expected.append(
+            ("mount", "-t", "tmpfs", "-o", "size=16G,mode=0755", "tmpfs", str(root))
+        )
+    expected.extend(
+        [
+            ("mount", "/dev/vdb3", str(root / ".rescue-media")),
+            ("mount", "/dev/vdb2", str(root / ".rescue-esp")),
+        ]
+    )
     assert [call.args[1:] for call in run.call_args_list] == expected
     assert (root / "boot").is_dir()

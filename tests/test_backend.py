@@ -13,9 +13,9 @@ from imgkiln.gentoo import Settings
 from imgkiln.portage import InstallRequest, PortageBackend
 
 ROOT = Path(__file__).resolve().parents[1]
-headless = runpy.run_path(
-    str(ROOT / "recipes/glibc-systemd-headless/build-base.py")
-)["build_recipe"]
+headless = runpy.run_path(str(ROOT / "recipes/glibc-systemd-headless/build-base.py"))[
+    "build_recipe"
+]
 
 
 def test_install_isolated_and_invalidates_queries() -> None:
@@ -160,7 +160,11 @@ def test_flavor_preview_and_matching_yaml(flavor: str, tmp_path: Path) -> None:
     assert build["name"] == f"gentoo-{flavor}"
     result = subprocess.run(
         [sys.executable, str(directory / flavor / "build-base.py")],
-        env={**os.environ, "IMAGE_BUILD_PLAN": "1", "PYTHONPATH": os.environ.get("PYTHONPATH", "")},
+        env={
+            **os.environ,
+            "IMAGE_BUILD_PLAN": "1",
+            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
+        },
         cwd=tmp_path,
         capture_output=True,
         text=True,

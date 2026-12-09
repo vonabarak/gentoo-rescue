@@ -11,6 +11,7 @@ from corvus_node import (
     VdeNetworkConfigurationStage,
     copy_asset,
 )
+
 from imgkiln.core import BuildContext, BuildManager, ImageRecipe
 from imgkiln.gentoo import (
     CachedWorkspaceStage,
