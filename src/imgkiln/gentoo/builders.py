@@ -69,10 +69,10 @@ class BuilderToolsStage(GentooStage):
         )
         write(
             Path("/etc/portage/package.use/corvus-builder"),
-            (asset("glibc-builder.use")),
+            (asset("BuilderToolsStage/etc/portage/package.use/corvus-builder")),
         )
         with Path("/etc/portage/make.conf").open("a") as stream:
-            stream.write(asset("glibc-builder.make.conf"))
+            stream.write(asset("BuilderToolsStage/etc/portage/make.conf.fragment"))
         self.packages(context, TOOLS, native=True, noreplace=True)
         backend = PortageBackend(context.runner)
         request = InstallRequest(
@@ -203,13 +203,13 @@ class MuslBuilderToolsStage(GentooStage):
         remove(root, "etc/portage/binrepos.conf")
         write(
             root / "etc/portage/binrepos.conf/corvus.conf",
-            (asset("musl-builder.binrepos.conf")),
+            (asset("MuslBuilderToolsStage/etc/portage/binrepos.conf/corvus.conf")),
         )
         with (root / "etc/portage/make.conf").open("a") as stream:
-            stream.write(asset("musl-builder.make.conf"))
+            stream.write(asset("MuslBuilderToolsStage/etc/portage/make.conf.fragment"))
         write(
             root / "etc/portage/package.use/corvus-builder",
-            (asset("musl-builder.use")),
+            (asset("MuslBuilderToolsStage/etc/portage/package.use/corvus-builder")),
         )
         self.chroot_string(context, "getuto")
         self.chroot(

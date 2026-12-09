@@ -386,12 +386,23 @@ def test_bundle_reads_assets_in_isolated_python(tmp_path: Path) -> None:
     script = tmp_path / "build.py"
     script.write_text(
         "from imgkiln.gentoo._files import asset\n"
-        'print(asset("openrc.hostname.in", hostname="example"), end="")\n',
+        'print(asset("OpenRCConfigurationStage/etc/conf.d/hostname.in", hostname="example"), end="")\n',
         encoding="utf-8",
     )
     archive = tmp_path / "build.pyz"
     bundle(script, archive)
     with ZipFile(archive) as contents:
+        source = ROOT / "src/imgkiln"
+        expected_assets = {
+            f"imgkiln/{path.relative_to(source).as_posix()}": path.read_bytes()
+            for path in (source / "assets").rglob("*")
+            if path.is_file()
+        }
+        assert {
+            name: contents.read(name)
+            for name in contents.namelist()
+            if name.startswith("imgkiln/assets/")
+        } == expected_assets
         assert (
             contents.read("imgkiln/LICENSE")
             == (ROOT / "src/imgkiln/LICENSE").read_bytes()

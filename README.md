@@ -9,16 +9,22 @@ Browse all files in the [public download directory](https://gentoo-rescue.v7k.me
 
 ## Build
 
-Build all nine images in Corvus and publish them to the download server:
+Build all ten images in Corvus, run the local and integration tests, and
+publish the nine public images to the download server.
 
 ```sh
 python3 scripts/build.py
 ```
 
 Run the release workflow on the first Corvus node with access to its local
-image files and the download server. Plain `make` runs the same workflow. Use `python3 scripts/build.py build` to build
-all nine in Corvus. To build only the 2 GiB rescue disk and its templates, run
-`python3 scripts/build.py build gentoo-rescue` or `make build`. Use
+image files and the download server. Plain `make` runs the same workflow.
+Register the `corvus` SSH key for the local full test-node image and configure
+the [integration test prerequisites](#validation). Uploads start after both
+test suites pass.
+
+Use `make build` to build all ten images with the current image policy or
+`make rebuild` to build all ten with the `overwrite` policy. To build the
+2 GiB rescue disk and its templates, run `make build-image IMAGE=gentoo-rescue`. Use
 `python3 scripts/build.py check` to check the registered rescue disk and templates.
 
 Install [Corvus](https://github.com/vonabarak/corvus) with the Python client
@@ -69,9 +75,9 @@ Use `make plan IMAGE=corvus-test-node-base` or
 
 The package installation root defaults to a directory at `/mnt/sysroot`
 on the bake VM's system disk. Allow free space there for the uncompressed
-installation and build scratch files. Use `make build RESCUE_TMPFS=true`
+installation and build scratch files. Use `make build-image IMAGE=gentoo-rescue RESCUE_TMPFS=true`
 to stage the installation in a 16 GiB tmpfs. The bake VM defaults to 32 GiB
-of RAM. Use `make build BAKE_RAM=16G` to request a smaller disk-backed builder.
+of RAM. Use `make build-image IMAGE=gentoo-rescue BAKE_RAM=16G` to request a smaller disk-backed builder.
 Memory needs depend on which packages and kernel artifacts are cached.
 For direct `crv build` calls, the corresponding variables are `rescue_tmpfs`
 and `bake_ram`.
@@ -90,9 +96,9 @@ from that tree with the stable systemd profile.
 Publication creates a new version and moves `latest`, preserving existing versions
 and users. Remote Portage changes alone do not trigger a build; use
 `IMAGE_POLICY=overwrite` to force an image build. Explicit policy overrides still work.
-`make ensure` fills missing rescue outputs. `make rebuild` forces publication
-of the rescue image using the registered builder, creating the builder only
-if it is missing. Compatible package caches speed up installation; packages
+`make ensure` fills missing rescue outputs. Run
+`python3 scripts/build.py rebuild gentoo-rescue` to force a new rescue image
+using the registered builder, creating the builder if it is missing. Compatible package caches speed up installation; packages
 may be compiled from source when the selected version is unavailable as a binary.
 
 Rescue uses the shared Gentoo Portage verification library for signed repository
@@ -312,13 +318,13 @@ It uses UEFI, one vCPU, 512 MiB of RAM, and a per-VM writable overlay.
 make build-image IMAGE=gentoo-musl-openrc-minimal
 make plan IMAGE=gentoo-musl-openrc-minimal
 make upload-image IMAGE=gentoo-musl-openrc-minimal
-MINIMAL_IMAGE=gentoo-musl-openrc-minimal:latest make test-integration
+python3 -m pytest -m integration -k minimal
 crv template instantiate gentoo-musl-openrc-minimal minimal-vm
 ```
 
 The default build refreshes both plain headless images, then builds both
 cloud-init variants and rescue. It refreshes the builders before building the
-minimal image and the shared test-node base.
+minimal image, the shared test-node base, and the local full test-node image.
 Each builder requires its matching registered headless cloud-init seed. Each
 headless variant uses the matching builder. The cloud-init variant uses the
 plain image as its base. A single-image build prepares missing buildable
@@ -419,10 +425,21 @@ make test-integration
 ```
 
 Use `make format` to apply Ruff and the multiline string formatter.
-Install the development requirements in the selected Python environment. The
-integration tests use the exporter connection settings and boot disposable UEFI
-VMs from `gentoo-rescue:latest`. Set `RESCUE_IMAGE` to test a different registered
-image or version.
+Install the development requirements in the selected Python environment.
+Integration tests boot disposable overlays of all ten registered images.
+They use `CORVUS_SOCKET` or `CORVUS_HOST` and `CORVUS_PORT`, and require
+`ovmf-code` and `ovmf-vars` for UEFI. The cloud-init and builder cases and the
+minimal DHCP case use the `corvus` network. Builder VMs mount the configured
+`GENTOO_CACHE_DIR/portage/current/gentoo` tree read-only and need access to a
+Gentoo source mirror. The node-base boot tests mount `/var/empty` from the VM
+host as a read-only virtiofs share. Set `CORVUS_TEST_NODE_BIN_DIR` to use
+a different directory on the VM host.
+
+The release workflow tests the registered `:latest` images. For standalone
+integration runs, set `RESCUE_IMAGE` or `MINIMAL_IMAGE` to select a different
+registered version.
+To run one image, use its name in a pytest selection, for example
+`python3 -m pytest -m integration -k gentoo-glibc-systemd-builder`.
 
 The runtime regression checks simulate healthy, absent, read-only, full,
 inode-exhausted and I/O-failing storage, plus failed binds/remounts/unmounts.

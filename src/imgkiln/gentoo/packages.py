@@ -68,14 +68,19 @@ class PackageInstallStage(GentooStage):
             root / "etc/portage/make.conf",
             (
                 asset(
-                    "target.make.conf.in",
+                    "PackageInstallStage/etc/portage/make.conf.in",
                     libc_suffix="musl" if self.settings.libc == "musl" else "gnu",
                 )
             ),
         )
         write(
             root / "etc/portage/binrepos.conf/zz-corvus-python.conf",
-            (asset("target.binrepos.conf.in", variant=self.settings.variant)),
+            (
+                asset(
+                    "PackageInstallStage/etc/portage/binrepos.conf/zz-corvus-python.conf.in",
+                    variant=self.settings.variant,
+                )
+            ),
         )
 
     @abstractmethod
@@ -103,7 +108,14 @@ class GlibcPackageInstallStage(PackageInstallStage):
         override = Path("/etc/portage/package.use/zz-corvus-python-bootstrap")
         if override.exists():
             raise RuntimeError(f"Bootstrap override already exists: {override}")
-        write(override, (asset("glibc-bootstrap.use")))
+        write(
+            override,
+            (
+                asset(
+                    "GlibcPackageInstallStage/etc/portage/package.use/zz-corvus-python-bootstrap"
+                )
+            ),
+        )
         self.packages(context, self.bootstrap_atoms)
         override.unlink()
         self.packages(context, ("sys-apps/util-linux", "sys-libs/pam"))
@@ -115,6 +127,6 @@ class MuslPackageInstallStage(PackageInstallStage):
     def install_system(self, context: BuildContext) -> None:
         write(
             Path("/etc/portage/package.use/corvus-musl-system"),
-            asset("musl-system.use"),
+            asset("MuslPackageInstallStage/etc/portage/package.use/corvus-musl-system"),
         )
         self.packages(context, ("@system", *self.settings.system_atoms))

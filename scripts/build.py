@@ -23,7 +23,7 @@ GROUPS = tuple(
     )
     for flavor in FLAVORS
 )
-BUILD_ORDER = (
+RELEASE_IMAGES = (
     *(base for _, base, _ in GROUPS),
     *(seed for _, _, seed in GROUPS),
     RESCUE,
@@ -31,7 +31,7 @@ BUILD_ORDER = (
     MINIMAL,
     NODE_BASE,
 )
-BUILD_IMAGES = (*BUILD_ORDER, NODE_FULL)
+BUILD_IMAGES = (*RELEASE_IMAGES, NODE_FULL)
 OUTPUTS = (
     f"disk:{RESCUE}:latest",
     "template:gentoo-rescue-bake",
@@ -166,7 +166,7 @@ def ensure(image):
 
 
 def build_all(policy):
-    for image in BUILD_ORDER:
+    for image in BUILD_IMAGES:
         build(image, policy)
 
 
@@ -182,6 +182,10 @@ def upload(image, output):
     python(ROOT / "scripts/upload.py", output, *args)
 
 
+def run_tests(marker, **kwargs):
+    python("-m", "pytest", "-m", marker, **kwargs)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command")
@@ -189,10 +193,10 @@ def main():
         "image", nargs="?", choices=BUILD_IMAGES
     )
     commands.add_parser(
-        "rebuild", help="force a new version of one image"
-    ).add_argument("image", choices=BUILD_IMAGES)
+        "rebuild", help="force a new version of one image or all images"
+    ).add_argument("image", nargs="?", choices=BUILD_IMAGES)
     publish = commands.add_parser("upload", help="upload registered images")
-    publish.add_argument("image", nargs="?", choices=BUILD_ORDER)
+    publish.add_argument("image", nargs="?", choices=RELEASE_IMAGES)
     publish.add_argument("--all", action="store_true", help="upload all release images")
     for name, help_text in {
         "dependencies": "prepare the rescue builder",
@@ -220,15 +224,28 @@ def main():
     if command == "upload" and args.all and args.image:
         parser.error("upload accepts either IMAGE or --all")
     try:
-        if command is None or (command == "build" and args.image is None):
+        if command is None:
             build_all(policy)
-            if command is None:
-                for image in BUILD_ORDER:
-                    upload(image, output)
+            run_tests("not integration")
+            run_tests(
+                "integration",
+                env={
+                    **os.environ,
+                    "RESCUE_IMAGE": f"{RESCUE}:latest",
+                    "MINIMAL_IMAGE": f"{MINIMAL}:latest",
+                },
+            )
+            for image in RELEASE_IMAGES:
+                upload(image, output)
         elif command in ("build", "rebuild"):
-            build(args.image, "overwrite" if command == "rebuild" else policy)
+            if command == "rebuild":
+                policy = "overwrite"
+            if args.image is None:
+                build_all(policy)
+            else:
+                build(args.image, policy)
         elif command == "upload":
-            for image in BUILD_ORDER if args.all else (args.image or RESCUE,):
+            for image in RELEASE_IMAGES if args.all else (args.image or RESCUE,):
                 upload(image, output)
         elif command == "dependencies":
             ensure(GROUPS[0][0])
@@ -261,11 +278,8 @@ def main():
             except FileNotFoundError:
                 pass
         elif command in ("test", "test-integration"):
-            python(
-                "-m",
-                "pytest",
-                "-m",
-                "integration" if command == "test-integration" else "not integration",
+            run_tests(
+                "integration" if command == "test-integration" else "not integration"
             )
         elif command == "usb-write":
             python(ROOT / "scripts/write_usb.py", args.device)

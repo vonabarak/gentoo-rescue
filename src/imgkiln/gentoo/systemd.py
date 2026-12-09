@@ -19,16 +19,22 @@ class SystemdConfigurationStage(GentooStage):
         root = context.root
         write(
             root / "etc/fstab",
-            (asset("systemd.fstab")),
+            (asset("SystemdConfigurationStage/etc/fstab")),
         )
         write(
             root / "etc/hostname",
-            asset("systemd.hostname.in", hostname=self.settings.name),
+            asset(
+                "SystemdConfigurationStage/etc/hostname.in", hostname=self.settings.name
+            ),
         )
-        write(root / "etc/hosts", (asset("hosts")))
+        write(root / "etc/hosts", (asset("shared/etc/hosts")))
         link(root / "etc/localtime", "../usr/share/zoneinfo/UTC")
-        write(root / "etc/locale.conf", asset("systemd-locale.conf"))
-        write(root / "etc/locale.gen", (asset("systemd-locale.gen")))
+        write(
+            root / "etc/locale.conf", asset("SystemdConfigurationStage/etc/locale.conf")
+        )
+        write(
+            root / "etc/locale.gen", (asset("SystemdConfigurationStage/etc/locale.gen"))
+        )
         (root / "usr/lib/locale").mkdir(parents=True, exist_ok=True)
         for source, destination in (("en_US", "en_US.UTF-8"), ("C", "C.UTF-8")):
             self.command(
@@ -45,16 +51,23 @@ class SystemdConfigurationStage(GentooStage):
             )
         write(
             root / "etc/systemd/network/20-wired.network",
-            (asset("20-wired.network")),
+            (asset("SystemdConfigurationStage/etc/systemd/network/20-wired.network")),
         )
         write(
             root / "etc/systemd/system/sshd-hostkeys.service",
-            (asset("sshd-hostkeys.service")),
+            (
+                asset(
+                    "SystemdConfigurationStage/etc/systemd/system/sshd-hostkeys.service"
+                )
+            ),
+        )
+        hostkeys_dropin = asset(
+            "SystemdConfigurationStage/etc/systemd/system/sshd.service.d/10-hostkeys.conf"
         )
         for consumer in ("sshd.service", "sshd-vsock.socket", "sshd-unix-local.socket"):
             write(
                 root / f"etc/systemd/system/{consumer}.d/10-hostkeys.conf",
-                (asset("10-hostkeys.conf")),
+                hostkeys_dropin,
             )
         self.command(
             context,

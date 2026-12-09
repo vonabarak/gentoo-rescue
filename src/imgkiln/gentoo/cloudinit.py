@@ -24,12 +24,12 @@ class CloudInitStage(GentooStage):
         root = context.root
         write(
             root / "etc/cloud/cloud.cfg.d/90_corvus_nocloud.cfg",
-            (asset("nocloud.cfg")),
+            (asset("CloudInitStage/etc/cloud/cloud.cfg.d/90_corvus_nocloud.cfg")),
         )
         locale = asset(
-            "cloud-init-locale-disabled.cfg"
+            "CloudInitStage/etc/cloud/cloud.cfg.d/91_corvus_locale.cfg.disabled"
             if self.settings.libc == "glibc"
-            else "cloud-init-locale-openrc.cfg"
+            else "CloudInitStage/etc/cloud/cloud.cfg.d/91_corvus_locale.cfg.openrc"
         )
         write(root / "etc/cloud/cloud.cfg.d/91_corvus_locale.cfg", locale)
         cfg = root / "etc/cloud/cloud.cfg"
@@ -58,9 +58,12 @@ class CloudInitStage(GentooStage):
         else:
             write(
                 root / "etc/cloud/cloud.cfg.d/92_corvus_network.cfg",
-                (asset("openrc-network.cfg")),
+                (asset("CloudInitStage/etc/cloud/cloud.cfg.d/92_corvus_network.cfg")),
             )
-            write(root / "etc/conf.d/cloud-init-local", asset("cloud-init-local.conf"))
+            write(
+                root / "etc/conf.d/cloud-init-local",
+                asset("CloudInitStage/etc/conf.d/cloud-init-local"),
+            )
             candidates = list((root / "usr/lib").glob("**/cloudinit/distros/gentoo.py"))
             if len(candidates) != 1:
                 raise ValueError("Expected one installed Gentoo cloud-init backend")
@@ -71,7 +74,12 @@ class CloudInitStage(GentooStage):
                 raise ValueError("Unrecognized Gentoo cloud-init backend")
             distro.write_text(
                 content.replace(
-                    marker, marker + asset("cloud-init-openrc-backend.fragment"), 1
+                    marker,
+                    marker
+                    + asset(
+                        "CloudInitStage/usr/lib/pythonX.Y/site-packages/cloudinit/distros/gentoo.py.fragment"
+                    ),
+                    1,
                 )
             )
             self.chroot_string(context, "rc-update add cloud-init-local boot")

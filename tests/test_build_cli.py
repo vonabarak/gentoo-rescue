@@ -41,6 +41,9 @@ def cli(monkeypatch):
         if args[:2] == ("-I", "-S"):
             args[4].touch()
             return
+        if args[:3] == ("-m", "pytest", "-m"):
+            events.append(("test", args[3], kwargs.get("env")))
+            return
         assert args[0].name == "upload.py"
         events.append(("upload", args[-1] if len(args) == 4 else "gentoo-rescue"))
 
@@ -55,8 +58,10 @@ def cli(monkeypatch):
     return invoke, events, missing, namespace
 
 
-def test_default_builds_then_uploads_all(cli):
+def test_default_builds_tests_then_uploads(cli, monkeypatch):
     invoke, events, _, _ = cli
+    monkeypatch.setenv("RESCUE_IMAGE", "gentoo-rescue:older")
+    monkeypatch.setenv("MINIMAL_IMAGE", "gentoo-musl-openrc-minimal:older")
     assert invoke() == 0
     images = [
         "gentoo-glibc-systemd-headless",
@@ -70,12 +75,18 @@ def test_default_builds_then_uploads_all(cli):
         "corvus-test-node-base",
     ]
     assert [event[1] for event in events if event[0] == "build"] == [
-        (image,) for image in images
+        (image,) for image in [*images, "corvus-test-node-full"]
     ]
-    uploads = [event for event in events if event[0] == "upload"]
-    assert events.index(uploads[0]) > max(
-        i for i, event in enumerate(events) if event[0] == "build"
-    )
+    ordered = [event for event in events if event[0] in {"build", "test", "upload"}]
+    assert [event[0] for event in ordered] == ["build"] * 10 + ["test"] * 2 + [
+        "upload"
+    ] * 9
+    local, integration = ordered[10:12]
+    assert local == ("test", "not integration", None)
+    assert integration[1] == "integration"
+    assert integration[2]["RESCUE_IMAGE"] == "gentoo-rescue:latest"
+    assert integration[2]["MINIMAL_IMAGE"] == "gentoo-musl-openrc-minimal:latest"
+    uploads = ordered[12:]
     assert uploads == [("upload", image) for image in images]
     assert events[events.index(("upload", "gentoo-rescue")) - 1] == (
         "apply",
@@ -113,7 +124,7 @@ def test_cloudinit_build_prepares_missing_base(cli):
     assert "portage_keyserver=hkps://keys.gentoo.org" in builds[1][2]
 
 
-def test_build_failure_prevents_upload(cli, monkeypatch):
+def test_build_failure_prevents_tests_and_upload(cli, monkeypatch):
     invoke, events, _, namespace = cli
 
     def fail(*args):
@@ -123,7 +134,42 @@ def test_build_failure_prevents_upload(cli, monkeypatch):
     with pytest.raises(SystemExit) as error:
         invoke()
     assert error.value.code == 7
-    assert all(event[0] != "upload" for event in events)
+    assert all(event[0] not in {"test", "apply", "upload"} for event in events)
+
+
+@pytest.mark.parametrize(
+    "markers", [("not integration",), ("not integration", "integration")]
+)
+def test_test_failure_prevents_upload(cli, monkeypatch, markers):
+    invoke, events, _, namespace = cli
+    python = namespace["python"]
+
+    def fail(*args, **kwargs):
+        python(*args, **kwargs)
+        if args == ("-m", "pytest", "-m", markers[-1]):
+            raise subprocess.CalledProcessError(5, args)
+
+    monkeypatch.setitem(namespace, "python", fail)
+    with pytest.raises(SystemExit) as error:
+        invoke()
+    assert error.value.code == 5
+    assert tuple(event[1] for event in events if event[0] == "test") == markers
+    assert all(event[0] not in {"apply", "upload"} for event in events)
+
+
+@pytest.mark.parametrize(
+    ("command", "policy"), [("build", "skip"), ("rebuild", "overwrite")]
+)
+def test_build_all_policy(cli, monkeypatch, command, policy):
+    invoke, events, _, namespace = cli
+    monkeypatch.setenv("IMAGE_POLICY", "skip")
+    assert invoke(command) == 0
+    builds = [event for event in events if event[0] == "build"]
+    assert [event[1] for event in builds] == [
+        (image,) for image in namespace["BUILD_IMAGES"]
+    ]
+    assert all(f"image_if_exists={policy}" in event[2] for event in builds)
+    assert all(event[0] not in {"test", "apply", "upload"} for event in events)
 
 
 def test_missing_seed_stops_with_bootstrap_error(cli, capsys):

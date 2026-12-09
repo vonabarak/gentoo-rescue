@@ -37,7 +37,7 @@ class RepositoryStage(GentooStage):
             "\n".join(lines)
             + (
                 asset(
-                    "builder-cache.fragment.in",
+                    "RepositoryStage/etc/portage/make.conf.cache.fragment.in",
                     cache=self.settings.cache,
                     variant=self.settings.variant,
                 )
@@ -47,7 +47,7 @@ class RepositoryStage(GentooStage):
             Path("/etc/portage/binrepos.conf/zz-corvus-python.conf"),
             (
                 asset(
-                    "builder.binrepos.conf.in",
+                    "RepositoryStage/etc/portage/binrepos.conf/zz-corvus-python.conf.in",
                     cache=self.settings.cache,
                     variant=self.settings.variant,
                 )
@@ -57,7 +57,7 @@ class RepositoryStage(GentooStage):
             Path("/etc/portage/repos.conf/zz-corvus-python.conf"),
             (
                 asset(
-                    "builder.repos.conf.in",
+                    "RepositoryStage/etc/portage/repos.conf/zz-corvus-python.conf.in",
                     keyserver=os.environ.get(
                         "PORTAGE_KEYSERVER", "hkps://keys.gentoo.org"
                     ),
@@ -65,10 +65,10 @@ class RepositoryStage(GentooStage):
             ),
         )
         helper = Path("/etc/portage/corvus-python-getuto")
-        write(helper, (asset("portage-getuto")))
+        write(helper, (asset("RepositoryStage/etc/portage/corvus-python-getuto")))
         helper.chmod(0o755)
         with config.open("a") as stream:
-            stream.write(asset("portage-trust.fragment"))
+            stream.write(asset("RepositoryStage/etc/portage/make.conf.trust.fragment"))
         self.command_string(context, "getuto")
         self.sync_repository(context)
         context.artifacts["repository"] = GENTOO_REPOSITORY
@@ -84,7 +84,7 @@ class RepositoryStage(GentooStage):
         adapter = Path(directory) / "gemato"
         write(
             adapter,
-            (asset("gemato-adapter")),
+            (asset("RepositoryStage/helpers/gemato")),
         )
         adapter.chmod(0o755)
         variables = {

@@ -13,7 +13,7 @@ def bundle(
         f"imgkiln/{p.relative_to(source).as_posix()}": p.read_bytes()
         for p in (
             *source.rglob("*.py"),
-            *source.joinpath("assets").iterdir(),
+            *source.joinpath("assets").rglob("*"),
             source / "LICENSE",
         )
         if p.is_file() and p != source / "bundle.py"

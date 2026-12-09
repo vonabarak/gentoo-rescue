@@ -45,6 +45,12 @@ class BootloaderStage(GentooStage):
         link(root / "boot/vmlinuz", str(kernel))
         write(
             root / "boot/grub/grub.cfg",
-            (asset("grub.cfg.in", kernel=kernel, kernel_args=self.get_kernel_args())),
+            (
+                asset(
+                    "BootloaderStage/boot/grub/grub.cfg.in",
+                    kernel=kernel,
+                    kernel_args=self.get_kernel_args(),
+                )
+            ),
         )
         context.artifacts["bootloader"] = root / "boot/grub/grub.cfg"

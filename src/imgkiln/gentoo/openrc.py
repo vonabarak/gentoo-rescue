@@ -36,20 +36,39 @@ class OpenRCConfigurationStage(GentooStage):
         )
         write(
             root / "etc/fstab",
-            (asset("openrc.fstab.in", root_uuid=root_uuid, esp_uuid=esp_uuid)),
+            (
+                asset(
+                    "OpenRCConfigurationStage/etc/fstab.in",
+                    root_uuid=root_uuid,
+                    esp_uuid=esp_uuid,
+                )
+            ),
         )
         write(
             root / "etc/conf.d/hostname",
-            asset("openrc.hostname.in", hostname=self.settings.name),
+            asset(
+                "OpenRCConfigurationStage/etc/conf.d/hostname.in",
+                hostname=self.settings.name,
+            ),
         )
-        write(root / "etc/hosts", (asset("hosts")))
-        write(root / "etc/env.d/02locale", asset("openrc-locale.env"))
-        write(root / "etc/locale.conf", asset("openrc-locale.conf"))
-        write(root / "etc/env.d/00timezone", asset("openrc-timezone.env"))
+        write(root / "etc/hosts", (asset("shared/etc/hosts")))
+        write(
+            root / "etc/env.d/02locale",
+            asset("OpenRCConfigurationStage/etc/env.d/02locale"),
+        )
+        write(
+            root / "etc/locale.conf", asset("OpenRCConfigurationStage/etc/locale.conf")
+        )
+        write(
+            root / "etc/env.d/00timezone",
+            asset("OpenRCConfigurationStage/etc/env.d/00timezone"),
+        )
         # Udev can expose the virtio port after OpenRC starts the agent.
         # Keep the agent alive until its transport becomes available.
         with (root / "etc/conf.d/qemu-guest-agent").open("a") as stream:
-            stream.write(asset("qemu-guest-agent.fragment"))
+            stream.write(
+                asset("OpenRCConfigurationStage/etc/conf.d/qemu-guest-agent.fragment")
+            )
         (root / "etc/resolv.conf").unlink(missing_ok=True)
         write(root / "etc/resolv.conf", "")
         clock = root / "etc/conf.d/hwclock"
@@ -60,15 +79,15 @@ class OpenRCConfigurationStage(GentooStage):
                 for line in clock.read_text().splitlines()
                 if not line.lstrip(" #\t").startswith("clock_hctosys=")
             )
-            + (asset("hwclock.fragment")),
+            + (asset("OpenRCConfigurationStage/etc/conf.d/hwclock.fragment")),
         )
         write(
             root / "etc/init.d/vsock-sshd",
-            (asset("vsock-sshd")),
+            (asset("OpenRCConfigurationStage/etc/init.d/vsock-sshd")),
         )
         (root / "etc/init.d/vsock-sshd").chmod(0o755)
         with (root / "etc/conf.d/sysklogd").open("a") as stream:
-            stream.write(asset("sysklogd.fragment"))
+            stream.write(asset("OpenRCConfigurationStage/etc/conf.d/sysklogd.fragment"))
         for level, services in (
             ("sysinit", ("devfs", "dmesg", "udev", "udev-trigger")),
             (
@@ -101,5 +120,5 @@ class OpenRCConfigurationStage(GentooStage):
         inittab = root / "etc/inittab"
         if not any(line.startswith("s0:") for line in inittab.read_text().splitlines()):
             with inittab.open("a") as stream:
-                stream.write(asset("inittab.fragment"))
+                stream.write(asset("OpenRCConfigurationStage/etc/inittab.fragment"))
         context.artifacts["configured"] = root

@@ -4,17 +4,17 @@ PYTHON ?= python3
 .PHONY: all build rebuild build-image upload-image dependencies publish ensure check
 .PHONY: bundle plan export upload upload-page clean test test-integration usb-write usb-update
 
-# Build and upload all nine images.
+# Build all images, run both test suites, and upload the public images.
 all:
 	"$(PYTHON)" scripts/build.py
 
-# Build the rescue image and register its templates in Corvus.
+# Build all images.
 build:
-	"$(PYTHON)" scripts/build.py build gentoo-rescue
+	"$(PYTHON)" scripts/build.py build
 
-# Force a new version of the rescue image.
+# Force a new version of every image.
 rebuild:
-	"$(PYTHON)" scripts/build.py rebuild gentoo-rescue
+	"$(PYTHON)" scripts/build.py rebuild
 
 # Build the image named by IMAGE.
 build-image:
