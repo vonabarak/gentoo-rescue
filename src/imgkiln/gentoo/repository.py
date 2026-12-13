@@ -9,8 +9,9 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 from ..core import BuildContext
-from ._files import asset, write
+from ._files import asset, copy_asset, write
 from .base import GentooStage
+from .settings import Settings
 
 GENTOO_REPOSITORY = Path("/var/db/repos/gentoo")
 
@@ -170,3 +171,27 @@ class CachedRepositoryStage(RepositoryStage):
         self.command(context, "mount", "--make-rprivate", str(destination))
         self.command(context, "mount", "-o", "remount,bind,ro", str(destination))
         context.artifacts["cached-repository"] = destination
+
+
+class OverlayRepositoryStage(CachedRepositoryStage):
+    """Apply builder Portage policy and sync overlays after the cached Gentoo tree."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        asset_root: Path,
+        config_files: tuple[str, ...],
+        overlays: tuple[str, ...],
+    ) -> None:
+        super().__init__(settings)
+        self.asset_root = asset_root
+        self.config_files = config_files
+        self.overlays = overlays
+
+    def execute(self, context: BuildContext) -> None:
+        for path in self.config_files:
+            copy_asset(self.asset_root, Path("/"), path)
+        super().execute(context)
+        for overlay in self.overlays:
+            self.command(context, "emaint", "sync", "--repo", overlay)

@@ -3,12 +3,6 @@
 import os
 from pathlib import Path
 
-from corvus_node import (
-    ASSETS,
-    OverlayRepositoryStage,
-    copy_asset,
-)
-
 from imgkiln.core import BuildContext, BuildManager, ImageRecipe
 from imgkiln.gentoo import (
     CachedWorkspaceStage,
@@ -17,12 +11,21 @@ from imgkiln.gentoo import (
     FinalizeStage,
     GentooStage,
     NativeBuilderProfileStage,
+    OverlayRepositoryStage,
     PackageInstallStage,
     Settings,
+    copy_asset,
     link,
     remove,
 )
 from imgkiln.portage import InstallRequest, PortageBackend
+
+ASSETS = Path("/run/corvus-node-assets")
+PORTAGE_CONFIG = (
+    "etc/portage/package.use/corvus",
+    "etc/portage/package.accept_keywords/corvus",
+    "etc/portage/repos.conf/corvus.conf",
+)
 
 
 class DevelopmentPackages(PackageInstallStage):
@@ -94,8 +97,8 @@ class DevelopmentConfiguration(GentooStage):
             "cloud-final.service",
             "cloud-init-hotplugd.socket",
         )
-        copy_asset(root, "etc/cloud/cloud.cfg.d/90_corvus_nocloud.cfg")
-        copy_asset(root, "etc/cloud/cloud.cfg.d/91_corvus_locale.cfg")
+        copy_asset(ASSETS, root, "etc/cloud/cloud.cfg.d/90_corvus_nocloud.cfg")
+        copy_asset(ASSETS, root, "etc/cloud/cloud.cfg.d/91_corvus_locale.cfg")
         cfg = root / "etc/cloud/cloud.cfg"
         cfg.write_text(
             "\n".join(
@@ -107,14 +110,14 @@ class DevelopmentConfiguration(GentooStage):
         )
         with (root / "etc/portage/make.conf").open("a") as stream:
             stream.write((ASSETS / "cache.make.conf").read_text())
-        copy_asset(root, "etc/portage/binrepos.conf/zz-corvus-python.conf")
+        copy_asset(ASSETS, root, "etc/portage/binrepos.conf/zz-corvus-python.conf")
         for directory in ("distfiles", "packages/x86-64"):
             (root / "mnt/corvus-cache" / directory).mkdir(parents=True, exist_ok=True)
         with (root / "etc/fstab").open("a") as stream:
             stream.write((ASSETS / "cache.fstab").read_text())
-        copy_asset(root, "etc/issue")
+        copy_asset(ASSETS, root, "etc/issue")
         link(root / "etc/motd", "/etc/issue")
-        copy_asset(root, "etc/ssh/sshd_config.d/90-corvus-banner.conf")
+        copy_asset(ASSETS, root, "etc/ssh/sshd_config.d/90-corvus-banner.conf")
         context.artifacts["configured"] = root
 
 
@@ -128,17 +131,19 @@ def build_recipe(settings: Settings) -> ImageRecipe:
     """Compose the development overlay without executing it."""
     return ImageRecipe(
         [
-            stage(settings)
-            for stage in (
-                CachedWorkspaceStage,
-                OverlayRepositoryStage,
-                NativeBuilderProfileStage,
-                ExistingImageStage,
-                ChrootEnvironmentStage,
-                DevelopmentPackages,
-                DevelopmentConfiguration,
-                DevelopmentFinalize,
-            )
+            CachedWorkspaceStage(settings),
+            OverlayRepositoryStage(
+                settings,
+                asset_root=ASSETS,
+                config_files=PORTAGE_CONFIG,
+                overlays=("vonabarak", "haskell"),
+            ),
+            NativeBuilderProfileStage(settings),
+            ExistingImageStage(settings),
+            ChrootEnvironmentStage(settings),
+            DevelopmentPackages(settings),
+            DevelopmentConfiguration(settings),
+            DevelopmentFinalize(settings),
         ]
     )
 

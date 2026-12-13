@@ -5,13 +5,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from corvus_node import (
-    OverlayRepositoryStage,
-    PostgreSQLInitializationStage,
-    VdeNetworkConfigurationStage,
-    copy_asset,
-)
-
 from imgkiln.core import BuildContext, BuildManager, ImageRecipe
 from imgkiln.gentoo import (
     CachedWorkspaceStage,
@@ -20,9 +13,20 @@ from imgkiln.gentoo import (
     FinalizeStage,
     GentooStage,
     NativeBuilderProfileStage,
+    OverlayRepositoryStage,
     PackageInstallStage,
+    PostgreSQLInitializationStage,
     Settings,
+    VdeNetworkConfigurationStage,
+    copy_asset,
     link,
+)
+
+ASSETS = Path("/run/corvus-node-assets")
+PORTAGE_CONFIG = (
+    "etc/portage/package.use/corvus",
+    "etc/portage/package.accept_keywords/corvus",
+    "etc/portage/repos.conf/corvus.conf",
 )
 
 
@@ -109,7 +113,19 @@ class NodeConfiguration(GentooStage):
             for mode in ("y", "m")
         ):
             raise ValueError("Inherited kernel lacks nested KVM support")
-        VdeNetworkConfigurationStage(self.settings).execute(context)
+        VdeNetworkConfigurationStage(
+            self.settings,
+            asset_root=ASSETS,
+            config_files=(
+                "etc/systemd/system/vde-switch.service",
+                "etc/systemd/network/30-vde0.network",
+                "etc/sysctl.d/30-corvus-vde-forward.conf",
+                "etc/nftables/rules/main.nft",
+                "etc/dnsmasq.conf",
+                "etc/systemd/system/dnsmasq.service.d/wait-vde.conf",
+            ),
+            units=("vde-switch.service", "nftables.service", "dnsmasq.service"),
+        ).execute(context)
         for directory in (
             "etc/corvus",
             "opt/corvus/bin",
@@ -117,13 +133,15 @@ class NodeConfiguration(GentooStage):
             "etc/systemd/system",
         ):
             (root / directory).mkdir(parents=True, exist_ok=True)
-        copy_asset(root, "etc/systemd/system/corvus-netd.service")
-        copy_asset(root, "etc/systemd/system/corvus-nodeagent.service")
-        copy_asset(root, "etc/systemd/system/corvus-tcp-relay.service")
-        copy_asset(root, "etc/systemd/system/corvus.service")
-        copy_asset(root, "etc/systemd/system/home-corvus-VMs-BaseImagesRO.mount")
-        copy_asset(root, "etc/systemd/system/mnt-corvus.mount")
-        copy_asset(root, "etc/systemd/system/opt-corvus-bin.mount")
+        copy_asset(ASSETS, root, "etc/systemd/system/corvus-netd.service")
+        copy_asset(ASSETS, root, "etc/systemd/system/corvus-nodeagent.service")
+        copy_asset(ASSETS, root, "etc/systemd/system/corvus-tcp-relay.service")
+        copy_asset(ASSETS, root, "etc/systemd/system/corvus.service")
+        copy_asset(
+            ASSETS, root, "etc/systemd/system/home-corvus-VMs-BaseImagesRO.mount"
+        )
+        copy_asset(ASSETS, root, "etc/systemd/system/mnt-corvus.mount")
+        copy_asset(ASSETS, root, "etc/systemd/system/opt-corvus-bin.mount")
         self.command(
             context,
             "systemctl",
@@ -144,8 +162,8 @@ class NodeConfiguration(GentooStage):
             "corvus-netd.service",
             "corvus-nodeagent.service",
         )
-        copy_asset(root, "etc/profile.d/50-corvus.sh")
-        copy_asset(root, "etc/motd")
+        copy_asset(ASSETS, root, "etc/profile.d/50-corvus.sh")
+        copy_asset(ASSETS, root, "etc/motd")
         context.artifacts["configured"] = root
 
 
@@ -156,7 +174,7 @@ class NodeFinalize(FinalizeStage):
 
     def reset_identity(self, context: BuildContext) -> None:
         super().reset_identity(context)
-        copy_asset(context.root, "etc/machine-id")
+        copy_asset(ASSETS, context.root, "etc/machine-id")
         link(context.root / "var/lib/dbus/machine-id", "/etc/machine-id")
 
     def metadata(self, context: BuildContext) -> dict[str, object]:
@@ -180,18 +198,26 @@ def build_recipe(settings: Settings) -> ImageRecipe:
     """Compose the overlay recipe without executing commands during planning."""
     return ImageRecipe(
         [
-            stage(settings)
-            for stage in (
-                NodeWorkspace,
-                OverlayRepositoryStage,
-                NativeBuilderProfileStage,
-                ExistingImageStage,
-                ChrootEnvironmentStage,
-                NodePackages,
-                PostgreSQLInitializationStage,
-                NodeConfiguration,
-                NodeFinalize,
-            )
+            NodeWorkspace(settings),
+            OverlayRepositoryStage(
+                settings,
+                asset_root=ASSETS,
+                config_files=PORTAGE_CONFIG,
+                overlays=("vonabarak", "haskell"),
+            ),
+            NativeBuilderProfileStage(settings),
+            ExistingImageStage(settings),
+            ChrootEnvironmentStage(settings),
+            NodePackages(settings),
+            PostgreSQLInitializationStage(
+                settings,
+                slot="18",
+                bin_dir="/usr/lib64/postgresql-18/bin",
+                init_sql=ASSETS / "init.sql",
+                database="corvus",
+            ),
+            NodeConfiguration(settings),
+            NodeFinalize(settings),
         ]
     )
 

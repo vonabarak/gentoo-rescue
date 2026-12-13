@@ -1,6 +1,7 @@
 """File and symlink helpers shared by Gentoo stages."""
 
 import re
+import shutil
 from importlib.resources import files
 from pathlib import Path
 
@@ -51,8 +52,6 @@ def remove(root: Path, relative: str, *, keep_directory: bool = False) -> None:
     works for underlying mountpoints exposed through a non-recursive bind.
     Symlinks and ordinary files are always unlinked.
     """
-    import shutil
-
     target = safe_path(root, relative)
     if target == root:
         raise ValueError("Refusing to remove the image root")
@@ -75,3 +74,10 @@ def remove(root: Path, relative: str, *, keep_directory: bool = False) -> None:
             shutil.rmtree(target)
     else:
         target.unlink(missing_ok=True)
+
+
+def copy_asset(asset_root: Path, root: Path, relative_path: str) -> None:
+    """Copy a recipe asset to the same relative path under the destination root."""
+    destination = safe_path(root, relative_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(asset_root / relative_path, destination)

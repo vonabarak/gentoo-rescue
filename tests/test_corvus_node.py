@@ -1,12 +1,11 @@
 """Regression checks for overlay safety and the immutable guest contract."""
 
-import importlib
 import os
-import runpy
 import subprocess
 import sys
 from pathlib import Path
 from unittest.mock import Mock, call, patch
+from zipfile import ZipFile
 
 import pytest
 import yaml
@@ -14,10 +13,14 @@ import yaml
 from imgkiln.bundle import bundle
 from imgkiln.core import BuildContext, CommandRunner
 from imgkiln.gentoo import (
+    CachedRepositoryStage,
     ChrootEnvironmentStage,
     ExistingImageStage,
     FinalizeStage,
+    OverlayRepositoryStage,
+    PostgreSQLInitializationStage,
     Settings,
+    VdeNetworkConfigurationStage,
     WorkspaceStage,
     remove,
 )
@@ -64,10 +67,11 @@ def test_standalone_bundle_and_recipe_contract(
     tmp_path: Path, flavor: str, source: str
 ) -> None:
     first, second = tmp_path / "first.pyz", tmp_path / "second.pyz"
-    modules = ("corvus_node.py",)
-    bundle(DIRECTORY / flavor / "build.py", first, include_modules=modules)
-    bundle(DIRECTORY / flavor / "build.py", second, include_modules=modules)
+    bundle(DIRECTORY / flavor / "build.py", first)
+    bundle(DIRECTORY / flavor / "build.py", second)
     assert first.read_bytes() == second.read_bytes()
+    with ZipFile(first) as archive:
+        assert "corvus_node.py" not in archive.namelist()
     result = subprocess.run(
         [sys.executable, "-I", str(first)],
         cwd=tmp_path,
@@ -240,28 +244,22 @@ def test_install_source_rebuild_options_and_helper_scratch(tmp_path: Path) -> No
 
 
 @pytest.mark.parametrize("fail", [False, True])
-def test_postgresql_preserves_runtime_on_failure(
-    tmp_path: Path, fail: bool, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    script = runpy.run_path(str(DIRECTORY / "common/corvus_node.py"))
-    stage_type = script["PostgreSQLInitializationStage"]
-    monkeypatch.setitem(
-        stage_type.execute.__globals__,
-        "ASSETS",
-        DIRECTORY / "corvus-test-node-base/assets",
-    )
+def test_postgresql_preserves_runtime_on_failure(tmp_path: Path, fail: bool) -> None:
+    sql = tmp_path / "seed.sql"
+    sql.write_bytes(b"SELECT 1;")
     runner = Mock(spec=CommandRunner)
     context = BuildContext(tmp_path, runner)
     stopped: list[object] = []
 
     def run(argv: tuple[str, ...], **kwargs: object) -> None:
         if "start" in argv:
-            pid = tmp_path / "var/lib/postgresql/18/data/postmaster.pid"
+            pid = tmp_path / "var/lib/postgresql/17/data/postmaster.pid"
             pid.parent.mkdir(parents=True)
             pid.write_text("123")
             assert "listen_addresses=''" in argv[-1]
         if "psql" in str(argv):
-            assert "input" in kwargs
+            assert "/custom/bin/psql" in argv
+            assert kwargs["input"] == b"SELECT 1;"
             if fail:
                 raise subprocess.CalledProcessError(1, argv)
         if "stop" in argv:
@@ -269,7 +267,13 @@ def test_postgresql_preserves_runtime_on_failure(
 
     runner.run.side_effect = run
     context.own(lambda: stopped.append("unmounted"))
-    stage = stage_type(Settings(tmp_path, tmp_path, None))
+    stage = PostgreSQLInitializationStage(
+        Settings(tmp_path, tmp_path, None),
+        slot="17",
+        bin_dir="/custom/bin",
+        init_sql=sql,
+        database="custom",
+    )
     if fail:
         with pytest.raises(subprocess.CalledProcessError):
             stage.execute(context)
@@ -277,32 +281,60 @@ def test_postgresql_preserves_runtime_on_failure(
         stage.execute(context)
     context.close(failed=fail)
     assert stopped == ([] if fail else [True, "unmounted"])
+    assert context.artifacts.get("database") == (None if fail else "custom")
 
 
 def test_overlay_sync_after_cached_tree(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.syspath_prepend(str(DIRECTORY / "common"))
-    development = importlib.import_module("corvus_node")
-
     calls = Mock()
-    monkeypatch.setattr(
-        development.CachedRepositoryStage, "execute", calls.cached_stage
-    )
-    monkeypatch.setattr(development, "copy_asset", calls.copy_asset)
-    stage = development.OverlayRepositoryStage(
-        Settings(Path("/dev/vdb"), tmp_path, None)
+    monkeypatch.setattr(CachedRepositoryStage, "execute", calls.cached_stage)
+    monkeypatch.setattr("imgkiln.gentoo.repository.copy_asset", calls.copy_asset)
+    stage = OverlayRepositoryStage(
+        Settings(Path("/dev/vdb"), tmp_path, None),
+        asset_root=tmp_path / "assets",
+        config_files=("etc/portage/repos.conf/custom.conf",),
+        overlays=("first", "second"),
     )
     monkeypatch.setattr(stage, "command", calls.command)
-    context = BuildContext(tmp_path)
+    context = BuildContext(tmp_path / "image")
 
     stage.execute(context)
 
-    relative = calls.copy_asset.call_args.args[1].lstrip("/")
-    config = (DIRECTORY / "corvus-test-node-base/assets" / relative).read_text()
-    assert config.count("auto-sync = no") == 2
-    assert calls.mock_calls[3:] == [
+    assert calls.mock_calls == [
+        call.copy_asset(
+            tmp_path / "assets", Path("/"), "etc/portage/repos.conf/custom.conf"
+        ),
         call.cached_stage(context),
-        call.command(context, "emaint", "sync", "--repo", "vonabarak"),
-        call.command(context, "emaint", "sync", "--repo", "haskell"),
+        call.command(context, "emaint", "sync", "--repo", "first"),
+        call.command(context, "emaint", "sync", "--repo", "second"),
     ]
+
+
+def test_vde_uses_recipe_assets_and_units(tmp_path: Path) -> None:
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    relative = "etc/systemd/network/custom.network"
+    source = assets / relative
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b"network configuration")
+    runner = Mock(spec=CommandRunner)
+    context = BuildContext(tmp_path / "image", runner)
+    stage = VdeNetworkConfigurationStage(
+        Settings(Path("/dev/vdb"), tmp_path, None),
+        asset_root=assets,
+        config_files=(relative,),
+        units=("custom-switch.service", "custom-dhcp.service"),
+    )
+
+    stage.execute(context)
+
+    assert (context.root / relative).read_bytes() == source.read_bytes()
+    assert runner.run.call_args.args[0] == (
+        "systemctl",
+        f"--root={context.root}",
+        "enable",
+        "custom-switch.service",
+        "custom-dhcp.service",
+    )
+    assert context.artifacts["network"] == context.root

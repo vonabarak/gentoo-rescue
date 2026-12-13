@@ -290,6 +290,16 @@ before adding behavior.
   `write`, `link` and `remove` are available from the Gentoo package for flavor
   scripts.
 
+- `OverlayRepositoryStage` accepts a recipe asset root, relative Portage
+  configuration paths, and ordered overlay names. It installs the policy in the
+  builder before preparing the cached Gentoo tree, then syncs the named overlays.
+- `PostgreSQLInitializationStage` accepts a Gentoo slot, an in-image binary
+  directory, a builder-side SQL file, and the database name to publish as an
+  artifact. Run it after installing PostgreSQL and preparing the chroot interfaces.
+- `VdeNetworkConfigurationStage` accepts a recipe asset root, relative config
+  paths, and systemd unit names. `copy_asset` is also available for recipe stages
+  that copy individual files into the target.
+
 ## Bundle a recipe
 
 Run this from the Gentoo Rescue checkout with paths to the recipe and archive.

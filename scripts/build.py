@@ -67,8 +67,7 @@ def bundles(directory, rescue=False, selected=None):
     for script in sorted(directory.glob("build*.py")):
         if selected and script.name != selected:
             continue
-        module = "rescue_stages.py" if rescue else "corvus_node.py"
-        extra = ("--include-module", module) if (directory / module).is_file() else ()
+        extra = ("--include-module", "rescue_stages.py") if rescue else ()
         python(
             "-I",
             "-S",
