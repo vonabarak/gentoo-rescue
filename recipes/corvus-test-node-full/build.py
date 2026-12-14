@@ -5,8 +5,8 @@ from pathlib import Path
 
 from imgkiln.core import BuildContext, BuildManager, ImageRecipe
 from imgkiln.gentoo import (
-    CachedWorkspaceStage,
     ChrootEnvironmentStage,
+    DeferredProfileWorkspaceStage,
     ExistingImageStage,
     FinalizeStage,
     GentooStage,
@@ -131,7 +131,7 @@ def build_recipe(settings: Settings) -> ImageRecipe:
     """Compose the development overlay without executing it."""
     return ImageRecipe(
         [
-            CachedWorkspaceStage(settings),
+            DeferredProfileWorkspaceStage(settings),
             OverlayRepositoryStage(
                 settings,
                 asset_root=ASSETS,

@@ -78,7 +78,7 @@ def bundles(directory, rescue=False, selected=None):
         )
 
 
-def submit(recipe, policy, selected=None):
+def submit(recipe, policy, selected=None, *, host_portage_tree):
     rescue = recipe == RESCUE
     recipe_dir = MINIMAL_RECIPE if recipe == MINIMAL else recipe
     variables = {
@@ -86,9 +86,7 @@ def submit(recipe, policy, selected=None):
         "cache_dir": os.environ.get("GENTOO_CACHE_DIR", "/data/corvus-cache"),
         "USEPKG": os.environ.get("USEPKG", "true"),
         "GETBINPKG": os.environ.get("GETBINPKG", "true"),
-        "portage_keyserver": os.environ.get(
-            "GENTOO_KEYSERVER", "hkps://keys.gentoo.org"
-        ),
+        "host_portage_tree": host_portage_tree,
     }
     if rescue:
         variables.update(
@@ -131,19 +129,19 @@ def submit(recipe, policy, selected=None):
         crv("build", pipeline, *args, "--wait")
 
 
-def build(image, policy):
+def build(image, policy, host_portage_tree):
     if image in (NODE_BASE, NODE_FULL):
-        ensure(GROUPS[0][0])
-        ensure(GROUPS[0][1] if image == NODE_BASE else NODE_BASE)
-        submit(image, policy)
+        ensure(GROUPS[0][0], host_portage_tree)
+        ensure(GROUPS[0][1] if image == NODE_BASE else NODE_BASE, host_portage_tree)
+        submit(image, policy, host_portage_tree=host_portage_tree)
         return
     if image == MINIMAL:
-        ensure(GROUPS[1][0])
-        submit(MINIMAL, policy)
+        ensure(GROUPS[1][0], host_portage_tree)
+        submit(MINIMAL, policy, host_portage_tree=host_portage_tree)
         return
     if image == RESCUE:
-        ensure(GROUPS[0][0])
-        submit(RESCUE, policy)
+        ensure(GROUPS[0][0], host_portage_tree)
+        submit(RESCUE, policy, host_portage_tree=host_portage_tree)
         return
     builder, base, seed = next(group for group in GROUPS if image in group)
     if image == builder:
@@ -151,32 +149,36 @@ def build(image, policy):
             raise ValueError(
                 f"{builder} requires the registered bootstrap seed {seed}:latest"
             )
-        submit(builder.removeprefix("gentoo-"), policy)
+        submit(
+            builder.removeprefix("gentoo-"), policy, host_portage_tree=host_portage_tree
+        )
         return
-    ensure(builder)
+    ensure(builder, host_portage_tree)
     if image == seed:
-        ensure(base)
-    submit(base.removeprefix("gentoo-"), policy, image)
+        ensure(base, host_portage_tree)
+    submit(
+        base.removeprefix("gentoo-"), policy, image, host_portage_tree=host_portage_tree
+    )
 
 
-def ensure(image):
+def ensure(image, host_portage_tree):
     if not present(image):
-        build(image, "skip")
+        build(image, "skip", host_portage_tree)
 
 
-def build_all(policy):
+def build_all(policy, host_portage_tree):
     for image in BUILD_IMAGES:
-        build(image, policy)
+        build(image, policy, host_portage_tree)
 
 
-def export_helper():
-    ensure(GROUPS[0][1])
+def export_helper(host_portage_tree):
+    ensure(GROUPS[0][1], host_portage_tree)
     crv("apply", RECIPES / RESCUE / "export-helper.yml", "--wait")
 
 
-def upload(image, output):
+def upload(image, output, host_portage_tree):
     if image == RESCUE:
-        export_helper()
+        export_helper(host_portage_tree)
     args = () if image == RESCUE else ("--image", image)
     python(ROOT / "scripts/upload.py", output, *args)
 
@@ -216,46 +218,74 @@ def main():
     ):
         commands.add_parser(name, help=help_text).add_argument("device")
 
+    for name in ("build", "rebuild", "dependencies", "publish", "ensure"):
+        commands.choices[name].add_argument(
+            "--host-portage-tree",
+            metavar="PATH",
+            help="Gentoo repository on the Corvus build node (default /var/db/repos/gentoo)",
+        )
     args = parser.parse_args()
     command = args.command
     policy = os.environ.get("IMAGE_POLICY", "update")
     output = os.environ.get("OUTPUT_DIR", "build/gentoo-rescue")
     if command == "upload" and args.all and args.image:
         parser.error("upload accepts either IMAGE or --all")
+    host_portage_tree = getattr(args, "host_portage_tree", None)
+    if host_portage_tree is None:
+        host_portage_tree = (
+            os.environ.get("GENTOO_PORTAGE_TREE") or "/var/db/repos/gentoo"
+        )
     try:
+        if (
+            command
+            in (
+                None,
+                "build",
+                "rebuild",
+                "publish",
+                "dependencies",
+                "ensure",
+                "export",
+                "upload",
+                "test-integration",
+            )
+            and not Path(host_portage_tree).is_absolute()
+        ):
+            raise ValueError("The host Portage tree path must be absolute")
         if command is None:
-            build_all(policy)
+            build_all(policy, host_portage_tree)
             run_tests("not integration")
             run_tests(
                 "integration",
                 env={
                     **os.environ,
+                    "GENTOO_PORTAGE_TREE": host_portage_tree,
                     "RESCUE_IMAGE": f"{RESCUE}:latest",
                     "MINIMAL_IMAGE": f"{MINIMAL}:latest",
                 },
             )
             for image in RELEASE_IMAGES:
-                upload(image, output)
+                upload(image, output, host_portage_tree)
         elif command in ("build", "rebuild"):
             if command == "rebuild":
                 policy = "overwrite"
             if args.image is None:
-                build_all(policy)
+                build_all(policy, host_portage_tree)
             else:
-                build(args.image, policy)
+                build(args.image, policy, host_portage_tree)
         elif command == "upload":
             for image in RELEASE_IMAGES if args.all else (args.image or RESCUE,):
-                upload(image, output)
+                upload(image, output, host_portage_tree)
         elif command == "dependencies":
-            ensure(GROUPS[0][0])
+            ensure(GROUPS[0][0], host_portage_tree)
         elif command == "publish":
-            submit(RESCUE, policy)
+            submit(RESCUE, policy, host_portage_tree=host_portage_tree)
         elif command in ("check", "ensure"):
             status = check_outputs(*OUTPUTS)
             if command == "check":
                 return status
             if status:
-                build(RESCUE, "skip")
+                build(RESCUE, "skip", host_portage_tree)
         elif command in ("bundle", "plan"):
             image = os.environ.get("IMAGE") or RESCUE
             if image not in (RESCUE, MINIMAL, NODE_BASE, NODE_FULL):
@@ -269,7 +299,7 @@ def main():
                     env={**os.environ, "IMAGE_BUILD_PLAN": "1"},
                 )
         elif command == "export":
-            export_helper()
+            export_helper(host_portage_tree)
             python(ROOT / "scripts/export.py", output)
         elif command == "clean":
             try:

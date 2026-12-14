@@ -16,16 +16,19 @@ from .packages import (
     PackageInstallStage,
 )
 from .postgresql import PostgreSQLInitializationStage
-from .repository import CachedRepositoryStage, OverlayRepositoryStage, RepositoryStage
+from .repository import OverlayRepositoryStage, RepositoryStage
 from .settings import Settings
 from .systemd import SystemdConfigurationStage
-from .workspace import CachedWorkspaceStage, NativeBuilderProfileStage, WorkspaceStage
+from .workspace import (
+    DeferredProfileWorkspaceStage,
+    NativeBuilderProfileStage,
+    WorkspaceStage,
+)
 
 __all__ = [
     "BootloaderStage",
-    "CachedRepositoryStage",
-    "CachedWorkspaceStage",
     "ChrootEnvironmentStage",
+    "DeferredProfileWorkspaceStage",
     "DiskStage",
     "ExistingImageStage",
     "FinalizeStage",

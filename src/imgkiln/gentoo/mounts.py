@@ -51,7 +51,7 @@ class ChrootEnvironmentStage(GentooStage):
 
     def execute(self, context: BuildContext) -> None:
         root = context.root
-        cached_repository = context.artifacts.get("cached-repository")
+        repository = context.artifacts.get("repository")
         mounts = Mounts(self, context)
         context.artifacts["chroot-mounts"] = mounts
         mounts.bind(Path("/dev"), root / "dev")
@@ -61,8 +61,8 @@ class ChrootEnvironmentStage(GentooStage):
         mounts.bind(Path("/sys"), root / "sys")
         mounts.mount(root / "run", "-t", "tmpfs", "tmpfs")
         mounts.bind(Path("/var/db/repos"), root / "var/db/repos")
-        if isinstance(cached_repository, Path):
-            mounts.bind(cached_repository, root / "var/db/repos/gentoo")
+        if isinstance(repository, Path):
+            mounts.bind(repository, root / "var/db/repos/gentoo")
         for source, destination in (
             ("distfiles", "distfiles"),
             (f"packages/{self.settings.variant}", "binpkgs"),

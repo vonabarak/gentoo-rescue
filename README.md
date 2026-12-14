@@ -45,6 +45,16 @@ Dependency checks use Bash and jq. Publishing uses SSH, SCP, curl, and qemu-img.
 `GENTOO_CACHE_DIR` for virtiofs. Use `PYTHON=/absolute/path/to/python` to select
 the interpreter.
 
+Every build needs an existing Gentoo repository on its Corvus build node.
+The bake VM mounts `/var/db/repos/gentoo` read-only by default. Set
+`GENTOO_PORTAGE_TREE=/absolute/path` for Make or the release workflow, pass
+`--host-portage-tree /absolute/path` to `scripts/build.py build`, or use
+`--var host_portage_tree=/absolute/path` with direct `crv build` calls.
+Use the root of a trusted Gentoo repository and finish syncing it before
+starting a build. The node must be able to read the selected directory.
+Existing `GENTOO_CACHE_DIR/portage` generations can be deleted once older
+builders that use them have been retired.
+
 ### Corvus Gentoo test nodes
 
 `corvus-test-node-base` layers the nested VM tooling, PostgreSQL, VDE networking,
@@ -89,23 +99,18 @@ Rescue builds reuse the registered `gentoo-glibc-systemd-builder:latest`
 image. If it is missing, the build script creates it from a registered
 `gentoo-glibc-systemd-headless-cloudinit:latest` seed. Rescue builds default to
 `IMAGE_POLICY=update`, skipping publication
-when the rescue recipe is unchanged. Builds use the verified Gentoo tree under
-`GENTOO_CACHE_DIR/portage` and refresh it when it is missing, unusable, or older
-than 24 hours. Package selection uses the unmasked **stable amd64** packages
-from that tree with the stable systemd profile.
+when the rescue recipe is unchanged. Package selection uses the unmasked
+**stable amd64** packages from the host tree with the stable systemd profile.
 Publication creates a new version and moves `latest`, preserving existing versions
-and users. Remote Portage changes alone do not trigger a build; use
+and users. Changes within the host tree do not trigger a build; use
 `IMAGE_POLICY=overwrite` to force an image build. Explicit policy overrides still work.
 `make ensure` fills missing rescue outputs. Run
 `python3 scripts/build.py rebuild gentoo-rescue` to force a new rescue image
 using the registered builder, creating the builder if it is missing. Compatible package caches speed up installation; packages
 may be compiled from source when the selected version is unavailable as a binary.
 
-Rescue uses the shared Gentoo Portage verification library for signed repository
-snapshots, repository metadata, and downloaded binary packages. The common
-`GENTOO_KEYSERVER` option selects the HKPS repository key refresh endpoint;
-see the Portage verification section in the Corvus image guide. Unsigned locally built
-packages remain usable in the trusted shared cache.
+Rescue verifies downloaded binary packages using Portage’s trust configuration.
+Unsigned locally built packages remain usable in the trusted shared cache.
 
 The registered glibc/systemd builder provides native tools and caches. Rescue
 builds the latest stable amd64 Gentoo sources in the 6.18 series using the full
@@ -430,7 +435,7 @@ Integration tests boot disposable overlays of all ten registered images.
 They use `CORVUS_SOCKET` or `CORVUS_HOST` and `CORVUS_PORT`, and require
 `ovmf-code` and `ovmf-vars` for UEFI. The cloud-init and builder cases and the
 minimal DHCP case use the `corvus` network. Builder VMs mount the configured
-`GENTOO_CACHE_DIR/portage/current/gentoo` tree read-only and need access to a
+`GENTOO_PORTAGE_TREE` tree (default `/var/db/repos/gentoo`) read-only and need access to a
 Gentoo source mirror. The node-base boot tests mount `/var/empty` from the VM
 host as a read-only virtiofs share. Set `CORVUS_TEST_NODE_BIN_DIR` to use
 a different directory on the VM host.

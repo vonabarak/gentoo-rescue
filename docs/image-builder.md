@@ -87,7 +87,7 @@ stages for its flavor.
 | Stage | Output artifact | Work |
 |---|---|---|
 | `WorkspaceStage` | `workspace` | Validate root privileges, native profile, tools, and unused target disk; mount and lock the shared cache |
-| `RepositoryStage` | `repository` | Configure builder Portage, initialize trust, and sync signed repositories |
+| `RepositoryStage` | `repository` | Mount the host Gentoo tree read-only, configure Portage, and initialize binary package trust |
 | `DiskStage` | `disk` | Partition, format, and mount the target disk |
 | `ChrootEnvironmentStage` | `interfaces` | Mount target runtime interfaces and package inputs without sharing the builder's `/run` |
 | `GlibcPackageInstallStage` or `MuslPackageInstallStage` | `system` | Bootstrap the base system, install flavor atoms, and write target Portage configuration |
@@ -135,9 +135,9 @@ requested `ROOT`. `InstallRequest` specifies atoms, root, and binary package
 preferences. Installation invalidates cached query trees even on failure.
 Dependency resolution, hooks, compilation, and merges remain owned by `emerge`.
 
-Repository snapshot fetch and repository sync each get up to three attempts,
-with five seconds between failed attempts. Key refresh and signature verification
-remain enabled on every attempt; persistent failures stop the build.
+The Corvus build node supplies the Gentoo repository through a read-only
+virtiofs share. The repository stage validates its metadata before package
+installation. The node operator is responsible for updating the tree.
 
 Distfiles are shared across flavors; package
 caches and binhosts are separated by Portage variant. Kernel archives live under
@@ -292,7 +292,7 @@ before adding behavior.
 
 - `OverlayRepositoryStage` accepts a recipe asset root, relative Portage
   configuration paths, and ordered overlay names. It installs the policy in the
-  builder before preparing the cached Gentoo tree, then syncs the named overlays.
+  builder before mounting the host Gentoo tree, then syncs the named overlays.
 - `PostgreSQLInitializationStage` accepts a Gentoo slot, an in-image binary
   directory, a builder-side SQL file, and the database name to publish as an
   artifact. Run it after installing PostgreSQL and preparing the chroot interfaces.

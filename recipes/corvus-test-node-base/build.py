@@ -7,8 +7,8 @@ from pathlib import Path
 
 from imgkiln.core import BuildContext, BuildManager, ImageRecipe
 from imgkiln.gentoo import (
-    CachedWorkspaceStage,
     ChrootEnvironmentStage,
+    DeferredProfileWorkspaceStage,
     ExistingImageStage,
     FinalizeStage,
     GentooStage,
@@ -30,7 +30,7 @@ PORTAGE_CONFIG = (
 )
 
 
-class NodeWorkspace(CachedWorkspaceStage):
+class NodeWorkspace(DeferredProfileWorkspaceStage):
     """Require enough helper disk space to compile the node's runtime packages."""
 
     def execute(self, context: BuildContext) -> None:

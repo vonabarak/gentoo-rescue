@@ -6,7 +6,7 @@ vars:
   cache_dir: /data/corvus-cache
   USEPKG: 'true'
   GETBINPKG: 'true'
-  portage_keyserver: hkps://keys.gentoo.org
+  host_portage_tree: /var/db/repos/gentoo
 pipeline:
 - apply:
     templates:
@@ -21,6 +21,9 @@ pipeline:
       sharedDirs:
       - path: '{{ cache_dir }}'
         tag: corvus-cache
+      - path: '{{ host_portage_tree }}'
+        tag: gentoo_repo
+        readOnly: true
       drives:
       - diskImage: gentoo-glibc-systemd-builder:latest
         interface: virtio
@@ -53,7 +56,6 @@ pipeline:
       env:
         USEPKG: '{{ USEPKG }}'
         GETBINPKG: '{{ GETBINPKG }}'
-        PORTAGE_KEYSERVER: '{{ portage_keyserver }}'
         IMAGE_LIBC: glibc
         IMAGE_INIT: systemd
         RESCUE_TMPFS: '{{ rescue_tmpfs }}'

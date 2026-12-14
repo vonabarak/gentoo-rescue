@@ -9,14 +9,14 @@ from pathlib import Path
 from imgkiln.core import BuildContext, BuildManager, ImageRecipe
 from imgkiln.gentoo import (
     BootloaderStage,
-    CachedRepositoryStage,
-    CachedWorkspaceStage,
     ChrootEnvironmentStage,
+    DeferredProfileWorkspaceStage,
     FinalizeStage,
     GentooStage,
     KernelStage,
     NativeBuilderProfileStage,
     PackageInstallStage,
+    RepositoryStage,
     Settings,
     link,
     remove,
@@ -382,8 +382,8 @@ if __name__ == "__main__":
         [
             stage(settings)
             for stage in (
-                CachedWorkspaceStage,
-                CachedRepositoryStage,
+                DeferredProfileWorkspaceStage,
+                RepositoryStage,
                 NativeBuilderProfileStage,
                 MinimalDisk,
                 ChrootEnvironmentStage,

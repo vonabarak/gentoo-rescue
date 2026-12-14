@@ -51,7 +51,9 @@ def test_plan_does_not_require_gentoo_or_touch_disk(tmp_path: Path) -> None:
     recipe = headless(Settings(Path("/nonexistent"), tmp_path, tmp_path / "config"))
     stages = BuildManager().plan(recipe, BuildContext(tmp_path / "root"))
     assert len(stages) == 10
-    assert stages[0] == "CachedWorkspaceStage" and stages[-1] == "FinalizeStage"
+    assert (
+        stages[0] == "DeferredProfileWorkspaceStage" and stages[-1] == "FinalizeStage"
+    )
     assert not (tmp_path / "root").exists()
 
 
@@ -179,101 +181,6 @@ def test_settings_reject_mixed_variants(tmp_path: Path) -> None:
     settings = Settings(tmp_path, tmp_path, tmp_path, libc="musl", init="openrc")
     assert settings.variant == "x86-64_musl"
     assert "sys-libs/musl" in settings.system_atoms
-
-
-def test_repository_sync_scopes_keyserver_adapter(tmp_path: Path) -> None:
-    import subprocess
-
-    from imgkiln.gentoo import RepositoryStage
-
-    executable = tmp_path / "real-gemato"
-    executable.write_text(
-        "#!/bin/sh\n"
-        "printf \"%s\\n\" \"$@\"\n"
-    )
-    executable.chmod(0o755)
-    commands = []
-    adapters = []
-
-    def run(argv: tuple[str, ...], *, env: dict[str, str]) -> None:
-        commands.append(argv)
-        adapter = Path(env["PATH"].split(os.pathsep)[0]) / "gemato"
-        adapters.append(adapter)
-        assert "ROOT" not in env and "SYSROOT" not in env
-        result = subprocess.check_output(
-            [str(adapter), "verify", "--key", "release.asc", "snapshot.tar.xz"],
-            env=env,
-            text=True,
-        )
-        assert result.splitlines() == [
-            "verify",
-            "--no-wkd",
-            "--keyserver",
-            "hkps://test.invalid",
-            "--key",
-            "release.asc",
-            "snapshot.tar.xz",
-        ]
-
-    runner = Mock(spec=CommandRunner)
-    runner.run.side_effect = run
-    stage = RepositoryStage(Settings(tmp_path, tmp_path, tmp_path))
-    with (
-        patch("shutil.which", return_value=str(executable)),
-        patch.dict(
-            os.environ,
-            PORTAGE_KEYSERVER="hkps://test.invalid",
-            ROOT="/bad",
-            SYSROOT="/bad",
-        ),
-    ):
-        original_path = os.environ["PATH"]
-        context = BuildContext(tmp_path, runner=runner)
-        stage.sync_repository(context)
-        assert os.environ["PATH"] == original_path
-    context.close(failed=False)
-    assert commands == [("emerge-webrsync", "-k"), ("emerge", "--sync")]
-    assert all(not adapter.exists() for adapter in adapters)
-
-
-@pytest.mark.parametrize("failing_command", ["emerge-webrsync", "emerge"])
-@pytest.mark.parametrize("persistent", [False, True])
-def test_repository_sync_retries_and_stops_on_failure(
-    tmp_path: Path, failing_command: str, persistent: bool
-) -> None:
-    from imgkiln.gentoo import RepositoryStage
-
-    attempts = 0
-
-    def run(argv: tuple[str, ...], *, env: dict[str, str]) -> None:
-        nonlocal attempts
-        if argv[0] == failing_command:
-            attempts += 1
-            if persistent or attempts == 1:
-                raise subprocess.CalledProcessError(1, argv)
-
-    runner = Mock(spec=CommandRunner)
-    runner.run.side_effect = run
-    stage = RepositoryStage(Settings(tmp_path, tmp_path, tmp_path))
-    with (
-        patch("shutil.which", return_value="/usr/bin/gemato"),
-        patch("imgkiln.gentoo.repository.time.sleep") as sleep,
-    ):
-        context = BuildContext(tmp_path, runner=runner)
-        if persistent:
-            with pytest.raises(subprocess.CalledProcessError) as error:
-                stage.sync_repository(context)
-            assert error.value.cmd[0] == failing_command
-        else:
-            stage.sync_repository(context)
-        assert attempts == (3 if persistent else 2)
-        assert sleep.call_count == (2 if persistent else 1)
-
-    commands = [call.args[0] for call in runner.run.call_args_list]
-    if persistent and failing_command == "emerge-webrsync":
-        assert all(command == ("emerge-webrsync", "-k") for command in commands)
-    else:
-        assert commands[-1] == ("emerge", "--sync")
 
 
 def test_openrc_configuration(tmp_path: Path) -> None:

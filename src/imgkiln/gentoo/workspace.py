@@ -65,12 +65,10 @@ class WorkspaceStage(GentooStage):
             "grub-install",
             "make",
             "gcc",
-            "gemato",
             "gpg",
             "gpgconf",
             "getuto",
             "emerge",
-            "emerge-webrsync",
             "portageq",
         ):
             if not shutil.which(tool):
@@ -145,16 +143,16 @@ class WorkspaceStage(GentooStage):
         context.artifacts["workspace"] = self.settings.cache
 
 
-class CachedWorkspaceStage(WorkspaceStage):
-    """Run workspace preflight before the native profile is mounted."""
+class DeferredProfileWorkspaceStage(WorkspaceStage):
+    """Run workspace preflight before the host repository is mounted."""
 
     defer_native_validation = True
 
 
 class NativeBuilderProfileStage(GentooStage):
-    """Validate the native builder after the cached repository is mounted."""
+    """Validate the native builder after the host repository is mounted."""
 
-    requires = frozenset({"cached-repository"})
+    requires = frozenset({"repository"})
 
     def execute(self, context: BuildContext) -> None:
         validate_native_profile(context, self.settings)

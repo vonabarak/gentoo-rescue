@@ -1,4 +1,0 @@
-#!/bin/sh
-operation=$1
-shift
-exec "$CORVUS_GEMATO" "$operation" --no-wkd --keyserver "$PORTAGE_KEYSERVER" "$@"

@@ -13,12 +13,12 @@ import yaml
 from imgkiln.bundle import bundle
 from imgkiln.core import BuildContext, CommandRunner
 from imgkiln.gentoo import (
-    CachedRepositoryStage,
     ChrootEnvironmentStage,
     ExistingImageStage,
     FinalizeStage,
     OverlayRepositoryStage,
     PostgreSQLInitializationStage,
+    RepositoryStage,
     Settings,
     VdeNetworkConfigurationStage,
     WorkspaceStage,
@@ -185,7 +185,7 @@ def test_failed_cached_chroot_keeps_mounts(tmp_path: Path) -> None:
     runner = Mock(spec=CommandRunner)
     repository = tmp_path / "native-gentoo"
     context = BuildContext(
-        tmp_path / "root", runner, artifacts={"cached-repository": repository}
+        tmp_path / "root", runner, artifacts={"repository": repository}
     )
     settings = Settings(Path("/dev/vdb"), tmp_path / "cache", None)
     ChrootEnvironmentStage(settings).execute(context)
@@ -288,7 +288,7 @@ def test_overlay_sync_after_cached_tree(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls = Mock()
-    monkeypatch.setattr(CachedRepositoryStage, "execute", calls.cached_stage)
+    monkeypatch.setattr(RepositoryStage, "execute", calls.cached_stage)
     monkeypatch.setattr("imgkiln.gentoo.repository.copy_asset", calls.copy_asset)
     stage = OverlayRepositoryStage(
         Settings(Path("/dev/vdb"), tmp_path, None),

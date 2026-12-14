@@ -7,13 +7,13 @@ from ..core import BuildContext, BuildManager, ImageRecipe
 from ._files import remove, write
 from .base import GentooStage
 from .builders import TOOLS, BuilderIdentityStage, BuilderWorkspaceStage
-from .repository import CachedRepositoryStage
+from .repository import RepositoryStage
 from .settings import Settings
 from .workspace import NativeBuilderProfileStage
 
 
 class OverlayBuilderTools(GentooStage):
-    requires = frozenset({"cached-repository"})
+    requires = frozenset({"repository"})
     produces = frozenset({"system"})
 
     def execute(self, context: BuildContext) -> None:
@@ -62,7 +62,7 @@ def build(name: str, libc: str, init: str) -> None:
     recipe = ImageRecipe(
         [
             BuilderWorkspaceStage(settings),
-            CachedRepositoryStage(settings),
+            RepositoryStage(settings),
             NativeBuilderProfileStage(settings),
             OverlayBuilderTools(settings),
             OverlayBuilderIdentity(settings),

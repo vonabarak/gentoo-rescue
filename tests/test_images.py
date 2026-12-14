@@ -168,10 +168,10 @@ async def check_published_image(image, uefi, kind, init):
             },
         )
     if kind == "builder":
-        cache = os.environ.get("GENTOO_CACHE_DIR", "/data/corvus-cache")
+        tree = os.environ.get("GENTOO_PORTAGE_TREE") or "/var/db/repos/gentoo"
         options["sharedDirs"] = [
             {
-                "path": f"{cache}/portage/current/gentoo",
+                "path": tree,
                 "tag": "gentoo_repo",
                 "readOnly": True,
             }
@@ -242,7 +242,7 @@ async def check_published_image(image, uefi, kind, init):
 
 
 async def check_portage(vm):
-    # Builder publication intentionally leaves the cached source tree off disk.
+    # Builder publication intentionally leaves the source tree off disk.
     await guest_check(vm, "mount -t virtiofs -o ro gentoo_repo /var/db/repos/gentoo")
     command = (
         "mkdir -p /var/tmp/gentoo-it/distfiles /var/tmp/gentoo-it/packages &&\n"

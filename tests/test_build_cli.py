@@ -15,7 +15,7 @@ def cli(monkeypatch):
     namespace = main.__globals__
     events = []
     missing = set()
-    monkeypatch.delenv("GENTOO_KEYSERVER", raising=False)
+    monkeypatch.delenv("GENTOO_PORTAGE_TREE", raising=False)
     monkeypatch.delenv("IMAGE_POLICY", raising=False)
 
     def run(*args, **kwargs):
@@ -31,6 +31,28 @@ def cli(monkeypatch):
         assert args[-1] == "--wait"
         pipeline = yaml.safe_load(path.read_text())["pipeline"]
         builds = [step["build"] for step in pipeline if "build" in step]
+        templates = {
+            template["name"]: template
+            for step in pipeline
+            for template in step.get("apply", {}).get("templates", [])
+        }
+        bake_names = {build["template"] for build in builds}
+        for name, template in templates.items():
+            shares = [
+                share
+                for share in template.get("sharedDirs", [])
+                if share["tag"] == "gentoo_repo"
+            ]
+            if name in bake_names:
+                assert shares == [
+                    {
+                        "tag": "gentoo_repo",
+                        "path": "{{ host_portage_tree }}",
+                        "readOnly": True,
+                    }
+                ]
+            else:
+                assert shares == []
         for build in builds:
             for step in build["provisioners"]:
                 if "file" in step:
@@ -101,14 +123,14 @@ def test_single_rebuild_prepares_missing_builder(cli, monkeypatch, flavor):
     base = f"gentoo-{flavor}-headless"
     seed = f"{base}-cloudinit"
     missing.add(f"disk:{builder}:latest")
-    monkeypatch.setenv("GENTOO_KEYSERVER", "hkps://test.invalid")
-    assert invoke("rebuild", base) == 0
+    monkeypatch.setenv("GENTOO_PORTAGE_TREE", "/custom/tree")
+    assert invoke("rebuild", base, "--host-portage-tree", "/override/tree") == 0
     assert ("check", f"disk:{seed}:latest") in events
     builds = [event for event in events if event[0] == "build"]
     assert [event[1] for event in builds] == [(builder,), (base,)]
     assert "image_if_exists=skip" in builds[0][2]
     assert "image_if_exists=overwrite" in builds[1][2]
-    assert all("portage_keyserver=hkps://test.invalid" in event[2] for event in builds)
+    assert all("host_portage_tree=/override/tree" in event[2] for event in builds)
     assert all(event[0] != "upload" for event in events)
 
 
@@ -121,7 +143,7 @@ def test_cloudinit_build_prepares_missing_base(cli):
     assert [event[1] for event in builds] == [(base,), (f"{base}-cloudinit",)]
     assert "image_if_exists=skip" in builds[0][2]
     assert "image_if_exists=update" in builds[1][2]
-    assert "portage_keyserver=hkps://keys.gentoo.org" in builds[1][2]
+    assert "host_portage_tree=/var/db/repos/gentoo" in builds[1][2]
 
 
 def test_build_failure_prevents_tests_and_upload(cli, monkeypatch):
@@ -170,6 +192,22 @@ def test_build_all_policy(cli, monkeypatch, command, policy):
     ]
     assert all(f"image_if_exists={policy}" in event[2] for event in builds)
     assert all(event[0] not in {"test", "apply", "upload"} for event in events)
+
+
+def test_publish_uses_host_tree_from_environment(cli, monkeypatch):
+    invoke, events, _, _ = cli
+    monkeypatch.setenv("GENTOO_PORTAGE_TREE", "/srv/gentoo tree")
+    assert invoke("publish") == 0
+    assert "host_portage_tree=/srv/gentoo tree" in events[0][2]
+
+
+def test_reject_relative_host_tree_before_submitting(cli, capsys):
+    invoke, events, _, _ = cli
+    with pytest.raises(SystemExit) as error:
+        invoke("publish", "--host-portage-tree", "repos/gentoo")
+    assert error.value.code == 1
+    assert "must be absolute" in capsys.readouterr().err
+    assert events == []
 
 
 def test_missing_seed_stops_with_bootstrap_error(cli, capsys):

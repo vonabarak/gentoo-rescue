@@ -148,7 +148,7 @@ def test_standalone_recipe_plan(script: Path, tmp_path: Path) -> None:
         "corvus-test": "DevelopmentRepository",
         "corvus-test-node": "NodeRepository",
         "corvus-test-vm": "TestVmRepository",
-    }.get(script.parent.name, "CachedRepositoryStage")
+    }.get(script.parent.name, "RepositoryStage")
     assert stages[2] == "NativeBuilderProfileStage"
     assert len(stages) >= 4
 
