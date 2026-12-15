@@ -45,7 +45,7 @@ def test_rescue_boot(downs):
 
 
 async def check_boot(downs):
-    image = os.environ.get("RESCUE_IMAGE", "gentoo-rescue:latest")
+    image = os.environ.get("RESCUE_IMAGE", "gentoo-rescue:candidate")
     async with image_vm(image, True, interface="scsi", guestAgent=False) as vm:
         await check_vm(vm, downs)
 

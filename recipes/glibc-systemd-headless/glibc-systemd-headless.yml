@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/vonabarak/corvus/refs/heads/main/schema/json/build.schema.json
 vars:
+  bootstrap_tag: stable
   host_portage_tree: /var/db/repos/gentoo
   image_if_exists: update
   cache_dir: /data/corvus-cache
@@ -23,7 +24,7 @@ pipeline:
         tag: gentoo_repo
         readOnly: true
       drives:
-      - diskImage: gentoo-glibc-systemd-builder:latest
+      - diskImage: 'gentoo-glibc-systemd-builder:{{ bootstrap_tag }}'
         interface: virtio
         strategy: overlay
         cacheType: writeback
@@ -41,7 +42,7 @@ pipeline:
       sshKeys:
       - name: corvus
 - build:
-    name: gentoo-glibc-systemd-headless
+    name: gentoo-glibc-systemd-headless:candidate
     description: Gentoo glibc systemd BIOS/UEFI
     template: gentoo-glibc-systemd-builder-bake
     strategy: from-scratch
@@ -76,11 +77,11 @@ pipeline:
         timeoutSec: 28800
     cleanup: onSuccess
 - build:
-    name: gentoo-glibc-systemd-headless-cloudinit
+    name: gentoo-glibc-systemd-headless-cloudinit:candidate
     description: gentoo-glibc-systemd-headless + cloud-init (NoCloud datasource)
     template: gentoo-glibc-systemd-builder-bake
     strategy: offline-overlay
-    sourceImage: gentoo-glibc-systemd-headless
+    sourceImage: gentoo-glibc-systemd-headless:candidate
     target:
       ifExists: '{{ image_if_exists }}'
       format: qcow2

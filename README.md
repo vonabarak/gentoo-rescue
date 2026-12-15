@@ -95,14 +95,15 @@ and `bake_ram`.
 The build reports the compressed root filesystem size and available ext4 space.
 First writable boot expands storage to the USB stick's capacity.
 
-Rescue builds reuse the registered `gentoo-glibc-systemd-builder:latest`
-image. If it is missing, the build script creates it from a registered
-`gentoo-glibc-systemd-headless-cloudinit:latest` seed. Rescue builds default to
+Rescue builds prefer `gentoo-glibc-systemd-builder:candidate` and fall back
+to `gentoo-glibc-systemd-builder:stable`. When neither exists, the build script
+creates a candidate builder from the matching cloud-init seed, preferring
+`:candidate` and falling back to `:stable`. Rescue builds default to
 `IMAGE_POLICY=update`, skipping publication
 when the rescue recipe is unchanged. Package selection uses the unmasked
 **stable amd64** packages from the host tree with the stable systemd profile.
-Publication creates a new version and moves `latest`, preserving existing versions
-and users. Changes within the host tree do not trigger a build; use
+Builds publish new versions to `:candidate`. Corvus also moves its automatic
+`:latest` alias, so Corvus integration fixtures select `:stable`. Changes within the host tree do not trigger a build; use
 `IMAGE_POLICY=overwrite` to force an image build. Explicit policy overrides still work.
 `make ensure` fills missing rescue outputs. Run
 `python3 scripts/build.py rebuild gentoo-rescue` to force a new rescue image
@@ -268,9 +269,9 @@ Use `PYTHON=/absolute/path/to/python` to select an environment.
 Set `CORVUS_SOCKET` for a Unix socket or `CORVUS_HOST` and `CORVUS_PORT` for
 TCP. TCP uses the Python client's default TLS configuration.
 
-The first Corvus node must have the published `gentoo-rescue:latest` image
+The first Corvus node must have the published `gentoo-rescue:candidate` image
 and be able to instantiate the `gentoo-rescue-export` template.
-The export command registers the helper using the plain glibc headless disk.
+The export command registers the helper using the candidate glibc headless disk.
 The exporter attaches the rescue image read-only to a temporary VM, downloads
 the boot files and the package inventory when present, verifies the boot
 payload checksums, and deletes the VM. It writes the files to
@@ -281,7 +282,7 @@ to avoid retaining a report from a previous export.
 ## Publish public downloads
 
 Run `make upload` on the first Corvus node with read access to the local
-`gentoo-rescue:latest` raw image and access to the exporter VM template.
+`gentoo-rescue:candidate` raw image and access to the exporter VM template.
 The command writes the update files and image checksum to `OUTPUT_DIR`
 (default `build/gentoo-rescue`). The local `script` command from util-linux
 keeps SCP progress visible in captured logs.
@@ -330,13 +331,15 @@ crv template instantiate gentoo-musl-openrc-minimal minimal-vm
 The default build refreshes both plain headless images, then builds both
 cloud-init variants and rescue. It refreshes the builders before building the
 minimal image, the shared test-node base, and the local full test-node image.
-Each builder requires its matching registered headless cloud-init seed. Each
-headless variant uses the matching builder. The cloud-init variant uses the
+Each builder requires its matching candidate or stable headless cloud-init seed.
+On a host without those tags, run `make -C yaml/gentoo` from the Corvus checkout
+to import the verified public images as `:stable`. Each headless variant uses
+the matching builder. The cloud-init variant uses the
 plain image as its base. A single-image build prepares missing buildable
 prerequisites and registers the result in Corvus.
 Run uploads on the first Corvus node, where the registered QCOW2 files are
 readable. Use `python3 scripts/build.py upload --all` to publish all nine registered
-images, including after a failed upload. Corvus retains the backing chain for
+candidate images, including after a failed upload. Corvus retains the backing chain for
 derived images. Keep each backing version while a registered image or VM depends on it. For downloads,
 the publisher flattens backed QCOW2 images into temporary standalone copies.
 The publisher exposes the disk and its
@@ -440,7 +443,7 @@ Gentoo source mirror. The node-base boot tests mount `/var/empty` from the VM
 host as a read-only virtiofs share. Set `CORVUS_TEST_NODE_BIN_DIR` to use
 a different directory on the VM host.
 
-The release workflow tests the registered `:latest` images. For standalone
+The release workflow tests the registered `:candidate` images. For standalone
 integration runs, set `RESCUE_IMAGE` or `MINIMAL_IMAGE` to select a different
 registered version.
 To run one image, use its name in a pytest selection, for example

@@ -1,4 +1,5 @@
 vars:
+  bootstrap_tag: stable
   host_portage_tree: /var/db/repos/gentoo
   image_if_exists: update
   cache_dir: /data/corvus-cache
@@ -23,7 +24,7 @@ pipeline:
         tag: gentoo_repo
         readOnly: true
       drives:
-      - diskImage: gentoo-glibc-systemd-builder:latest
+      - diskImage: 'gentoo-glibc-systemd-builder:{{ bootstrap_tag }}'
         interface: virtio
         strategy: overlay
         cacheType: writeback
@@ -39,11 +40,11 @@ pipeline:
       networkInterfaces:
       - network: corvus
 - build:
-    name: corvus-test-node-base
+    name: corvus-test-node-base:candidate
     description: Gentoo corvus-test-node-base
     template: corvus-test-node-base-bake
     strategy: offline-overlay
-    sourceImage: gentoo-glibc-systemd-headless:latest
+    sourceImage: gentoo-glibc-systemd-headless:candidate
     target:
       ifExists: '{{ image_if_exists }}'
       format: qcow2

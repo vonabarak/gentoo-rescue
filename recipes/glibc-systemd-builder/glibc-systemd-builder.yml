@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/vonabarak/corvus/refs/heads/main/schema/json/build.schema.json
 vars:
+  bootstrap_tag: stable
   host_portage_tree: /var/db/repos/gentoo
   image_if_exists: update
   cache_dir: /data/corvus-cache
@@ -23,7 +24,7 @@ pipeline:
         tag: gentoo_repo
         readOnly: true
       drives:
-      - diskImage: gentoo-glibc-systemd-headless-cloudinit:latest
+      - diskImage: 'gentoo-glibc-systemd-headless-cloudinit:{{ bootstrap_tag }}'
         interface: virtio
         strategy: overlay
         size: 40G
@@ -32,7 +33,7 @@ pipeline:
       networkInterfaces:
       - network: corvus
 - build:
-    name: gentoo-glibc-systemd-builder
+    name: gentoo-glibc-systemd-builder:candidate
     description: Native Gentoo glibc-systemd builder
     template: gentoo-glibc-systemd-builder-seed-bake
     strategy: overlay

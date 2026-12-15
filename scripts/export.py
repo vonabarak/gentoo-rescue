@@ -171,7 +171,7 @@ def download_payloads(
             )
         if require_inventory:
             raise ValueError(
-                f"{IMAGE} lacks {INVENTORY}. Publish a rebuilt image first."
+                f"Rescue image {image.id} lacks {INVENTORY}. Publish a rebuilt image first."
             )
         return FILES
     except BaseException as exc:
@@ -204,11 +204,13 @@ def download_payloads(
             ) from failure
 
 
-def export_rescue_image(client: Client, output: Path) -> None:
+def export_rescue_image(
+    client: Client, output: Path, selector: str = "gentoo-rescue:candidate"
+) -> None:
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".export-", dir=output) as directory:
         work = Path(directory)
-        node, image, _ = resolve_image(client)
+        node, image, _ = resolve_image(client, selector)
         files = download_payloads(client, work, node, image)
         directory_fd = os.open(output, os.O_RDONLY | os.O_DIRECTORY)
         try:

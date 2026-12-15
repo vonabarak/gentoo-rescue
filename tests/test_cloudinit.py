@@ -37,7 +37,7 @@ def test_cloudinit_bundle_and_overlay(flavor: str, tmp_path: Path) -> None:
     builds = [step["build"] for step in recipe["pipeline"] if "build" in step]
     assert len(builds) == 2
     assert builds[1]["strategy"] == "offline-overlay"
-    assert builds[1]["sourceImage"] == f"gentoo-{flavor}"
+    assert builds[1]["sourceImage"] == f"gentoo-{flavor}:candidate"
     assert builds[1]["provisioners"][0]["file"]["from"] == "./build-cloudinit.pyz"
 
 

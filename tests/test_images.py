@@ -18,7 +18,7 @@ from tests.boot_support import Console, firmware_check, guest_check, image_vm
     ids=["bios", "uefi", "bios-with-nic"],
 )
 def test_minimal_boot(uefi, with_nic):
-    image = os.environ.get("MINIMAL_IMAGE", "gentoo-musl-openrc-minimal:latest")
+    image = os.environ.get("MINIMAL_IMAGE", "gentoo-musl-openrc-minimal:candidate")
     asyncio.run(capnp.run(check_minimal_boot(image, uefi, with_nic)))
 
 
@@ -182,7 +182,7 @@ async def check_published_image(image, uefi, kind, init):
         path = os.environ.get("CORVUS_TEST_NODE_BIN_DIR") or "/var/empty"
         options["sharedDirs"] = [{"path": path, "tag": "corvus_host", "readOnly": True}]
 
-    async with image_vm(f"{image}:latest", uefi, **options) as vm:
+    async with image_vm(f"{image}:candidate", uefi, **options) as vm:
         await asyncio.wait_for(vm.start(wait=True), timeout=240)
         stream = await vm.serial_console()
         console = Console(stream)

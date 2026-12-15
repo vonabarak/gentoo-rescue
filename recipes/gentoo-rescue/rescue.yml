@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/vonabarak/corvus/refs/heads/main/schema/json/build.schema.json
 vars:
+  bootstrap_tag: stable
   image_if_exists: update
   rescue_tmpfs: 'false'
   bake_ram: '32G'
@@ -25,7 +26,7 @@ pipeline:
         tag: gentoo_repo
         readOnly: true
       drives:
-      - diskImage: gentoo-glibc-systemd-builder:latest
+      - diskImage: 'gentoo-glibc-systemd-builder:{{ bootstrap_tag }}'
         interface: virtio
         strategy: overlay
         cacheType: writeback
@@ -41,7 +42,7 @@ pipeline:
       networkInterfaces:
       - network: corvus
 - build:
-    name: gentoo-rescue
+    name: gentoo-rescue:candidate
     description: 'Gentoo rescue USB disk: stable packages, generic hardware kernel, volatile root'
     template: gentoo-rescue-bake
     strategy: from-scratch
@@ -88,7 +89,7 @@ pipeline:
       headless: false
       description: Gentoo rescue
       drives:
-      - diskImage: gentoo-rescue
+      - diskImage: gentoo-rescue:candidate
         interface: scsi
         strategy: overlay
         size: 2G

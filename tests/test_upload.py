@@ -17,7 +17,9 @@ import upload
 def test_prepare_pins_image_and_hashes_staged_bytes(tmp_path, monkeypatch):
     source = b"raw disk"
     client, node, disk, placement = object(), object(), object(), object()
-    lookup = Mock(side_effect=[(node, disk, placement), AssertionError("latest moved")])
+    lookup = Mock(
+        side_effect=[(node, disk, placement), AssertionError("candidate moved")]
+    )
     open_image = Mock(
         return_value=nullcontext((tmp_path / "corvus.raw", BytesIO(source)))
     )
@@ -29,7 +31,7 @@ def test_prepare_pins_image_and_hashes_staged_bytes(tmp_path, monkeypatch):
 
     path = upload.prepare(tmp_path)
 
-    lookup.assert_called_once_with(client)
+    lookup.assert_called_once_with(client, "gentoo-rescue:candidate")
     open_image.assert_called_once_with(node, disk, placement)
     export.assert_called_once_with(
         client, tmp_path, node, disk, progress=upload.report, require_inventory=True
@@ -207,19 +209,20 @@ def test_reusable_download_is_standalone(tmp_path, monkeypatch, backed):
             check=True,
         )
 
-    monkeypatch.setattr(upload, "connect", lambda: nullcontext(object()))
-    monkeypatch.setattr(
-        upload,
-        "resolve_image",
-        lambda client, selector: (
+    client = object()
+    monkeypatch.setattr(upload, "connect", lambda: nullcontext(client))
+    lookup = Mock(
+        return_value=(
             SimpleNamespace(name="node"),
             SimpleNamespace(format="qcow2"),
             SimpleNamespace(file_path=str(source)),
-        ),
+        )
     )
+    monkeypatch.setattr(upload, "resolve_image", lookup)
     work = tmp_path / "work"
     work.mkdir()
     path, files, manifests = upload.prepare_reusable(work, "test-image")
+    lookup.assert_called_once_with(client, "test-image:candidate")
     assert path == (work / "test-image.qcow2" if backed else source)
     info = json.loads(
         subprocess.check_output(["qemu-img", "info", "--output=json", path])

@@ -59,8 +59,8 @@ def test_workspace_normalizes_restrictive_umask_and_restores_it(
 @pytest.mark.parametrize(
     ("flavor", "source"),
     [
-        ("corvus-test-node-base", "gentoo-glibc-systemd-headless:latest"),
-        ("corvus-test-node-full", "corvus-test-node-base:latest"),
+        ("corvus-test-node-base", "gentoo-glibc-systemd-headless:candidate"),
+        ("corvus-test-node-full", "corvus-test-node-base:candidate"),
     ],
 )
 def test_standalone_bundle_and_recipe_contract(
@@ -82,7 +82,7 @@ def test_standalone_bundle_and_recipe_contract(
     )
     recipe = yaml.safe_load((DIRECTORY / flavor / f"{flavor}.yml").read_text())
     build = recipe["pipeline"][1]["build"]
-    assert build["name"] == flavor
+    assert build["name"] == f"{flavor}:candidate"
     assert not any("script" in p.get("shell", {}) for p in build["provisioners"])
     assert build["provisioners"][-1]["shell"]["inline"] == f"python3 /run/{flavor}.pyz"
     stages = result.stdout.splitlines()
@@ -106,7 +106,7 @@ def test_full_template_supplies_cloudinit_account_and_cache() -> None:
     directory = DIRECTORY / "corvus-test-node-full"
     recipe = yaml.safe_load((directory / "corvus-test-node-full.yml").read_text())
     (template,) = recipe["pipeline"][-1]["apply"]["templates"]
-    assert template["drives"][0]["diskImage"] == "corvus-test-node-full"
+    assert template["drives"][0]["diskImage"] == "corvus-test-node-full:candidate"
     assert template["cloudInit"]
     assert template["sshKeys"] == [{"name": "corvus"}]
     (account,) = template["cloudInitConfig"]["userData"]["users"]

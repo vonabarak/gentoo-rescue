@@ -54,10 +54,17 @@ def cli(monkeypatch):
             else:
                 assert shares == []
         for build in builds:
+            assert build["name"].endswith(":candidate")
             for step in build["provisioners"]:
                 if "file" in step:
                     assert (path.parent / step["file"]["from"]).is_file()
-        events.append(("build", tuple(build["name"] for build in builds), args))
+        events.append(
+            (
+                "build",
+                tuple(build["name"].removesuffix(":candidate") for build in builds),
+                args,
+            )
+        )
 
     def python(*args, **kwargs):
         if args[:2] == ("-I", "-S"):
@@ -106,8 +113,8 @@ def test_default_builds_tests_then_uploads(cli, monkeypatch):
     local, integration = ordered[10:12]
     assert local == ("test", "not integration", None)
     assert integration[1] == "integration"
-    assert integration[2]["RESCUE_IMAGE"] == "gentoo-rescue:latest"
-    assert integration[2]["MINIMAL_IMAGE"] == "gentoo-musl-openrc-minimal:latest"
+    assert integration[2]["RESCUE_IMAGE"] == "gentoo-rescue:candidate"
+    assert integration[2]["MINIMAL_IMAGE"] == "gentoo-musl-openrc-minimal:candidate"
     uploads = ordered[12:]
     assert uploads == [("upload", image) for image in images]
     assert events[events.index(("upload", "gentoo-rescue")) - 1] == (
@@ -122,10 +129,10 @@ def test_single_rebuild_prepares_missing_builder(cli, monkeypatch, flavor):
     builder = f"gentoo-{flavor}-builder"
     base = f"gentoo-{flavor}-headless"
     seed = f"{base}-cloudinit"
-    missing.add(f"disk:{builder}:latest")
+    missing.update({f"disk:{builder}:candidate", f"disk:{builder}:stable"})
     monkeypatch.setenv("GENTOO_PORTAGE_TREE", "/custom/tree")
     assert invoke("rebuild", base, "--host-portage-tree", "/override/tree") == 0
-    assert ("check", f"disk:{seed}:latest") in events
+    assert ("check", f"disk:{seed}:candidate") in events
     builds = [event for event in events if event[0] == "build"]
     assert [event[1] for event in builds] == [(builder,), (base,)]
     assert "image_if_exists=skip" in builds[0][2]
@@ -137,7 +144,7 @@ def test_single_rebuild_prepares_missing_builder(cli, monkeypatch, flavor):
 def test_cloudinit_build_prepares_missing_base(cli):
     invoke, events, missing, _ = cli
     base = "gentoo-glibc-systemd-headless"
-    missing.add(f"disk:{base}:latest")
+    missing.add(f"disk:{base}:candidate")
     assert invoke("build", f"{base}-cloudinit") == 0
     builds = [event for event in events if event[0] == "build"]
     assert [event[1] for event in builds] == [(base,), (f"{base}-cloudinit",)]
@@ -198,7 +205,10 @@ def test_publish_uses_host_tree_from_environment(cli, monkeypatch):
     invoke, events, _, _ = cli
     monkeypatch.setenv("GENTOO_PORTAGE_TREE", "/srv/gentoo tree")
     assert invoke("publish") == 0
-    assert "host_portage_tree=/srv/gentoo tree" in events[0][2]
+    assert (
+        "host_portage_tree=/srv/gentoo tree"
+        in next(event for event in events if event[0] == "build")[2]
+    )
 
 
 def test_reject_relative_host_tree_before_submitting(cli, capsys):
@@ -210,27 +220,41 @@ def test_reject_relative_host_tree_before_submitting(cli, capsys):
     assert events == []
 
 
+def test_builder_can_bootstrap_from_stable_seed(cli):
+    invoke, events, missing, _ = cli
+    seed = "gentoo-glibc-systemd-headless-cloudinit"
+    missing.add(f"disk:{seed}:candidate")
+    assert invoke("build", "gentoo-glibc-systemd-builder") == 0
+    assert ("check", f"disk:{seed}:stable") in events
+    builds = [event for event in events if event[0] == "build"]
+    assert len(builds) == 1
+    assert "bootstrap_tag=stable" in builds[0][2]
+
+
 def test_missing_seed_stops_with_bootstrap_error(cli, capsys):
     invoke, events, missing, _ = cli
     seed = "gentoo-glibc-systemd-headless-cloudinit"
-    missing.add(f"disk:{seed}:latest")
+    missing.update({f"disk:{seed}:candidate", f"disk:{seed}:stable"})
     with pytest.raises(SystemExit) as error:
         invoke("build", "gentoo-glibc-systemd-builder")
     assert error.value.code == 1
     assert (
-        f"requires the registered bootstrap seed {seed}:latest"
+        f"Missing bootstrap image {seed}:candidate or {seed}:stable"
         in capsys.readouterr().err
     )
-    assert events == [("check", f"disk:{seed}:latest")]
+    assert events == [
+        ("check", f"disk:{seed}:candidate"),
+        ("check", f"disk:{seed}:stable"),
+    ]
 
 
 def test_minimal_rebuild_prepares_missing_musl_builder(cli):
     invoke, events, missing, _ = cli
     minimal = "gentoo-musl-openrc-minimal"
     builder = "gentoo-musl-openrc-builder"
-    missing.add(f"disk:{builder}:latest")
+    missing.update({f"disk:{builder}:candidate", f"disk:{builder}:stable"})
     assert invoke("rebuild", minimal) == 0
-    assert ("check", "disk:gentoo-musl-openrc-headless-cloudinit:latest") in events
+    assert ("check", "disk:gentoo-musl-openrc-headless-cloudinit:candidate") in events
     builds = [event for event in events if event[0] == "build"]
     assert [event[1] for event in builds] == [(builder,), (minimal,)]
     assert "image_if_exists=skip" in builds[0][2]
@@ -241,7 +265,7 @@ def test_minimal_rebuild_prepares_missing_musl_builder(cli):
 
 def test_full_node_build_prepares_shared_base(cli):
     invoke, events, missing, _ = cli
-    missing.add("disk:corvus-test-node-base:latest")
+    missing.add("disk:corvus-test-node-base:candidate")
     assert invoke("build", "corvus-test-node-full") == 0
     builds = [event for event in events if event[0] == "build"]
     assert [event[1] for event in builds] == [

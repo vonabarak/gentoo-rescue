@@ -159,7 +159,7 @@ def test_flavor_preview_and_matching_yaml(flavor: str, tmp_path: Path) -> None:
     directory = ROOT / "recipes"
     recipe = yaml.safe_load((directory / flavor / f"{flavor}.yml").read_text())
     build = recipe["pipeline"][1]["build"]
-    assert build["name"] == f"gentoo-{flavor}"
+    assert build["name"] == f"gentoo-{flavor}:candidate"
     result = subprocess.run(
         [sys.executable, str(directory / flavor / "build-base.py")],
         env={**os.environ, "IMAGE_BUILD_PLAN": "1", "PYTHONPATH": str(ROOT / "src")},

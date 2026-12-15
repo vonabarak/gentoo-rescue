@@ -33,7 +33,7 @@ RELEASE_IMAGES = (
 )
 BUILD_IMAGES = (*RELEASE_IMAGES, NODE_FULL)
 OUTPUTS = (
-    f"disk:{RESCUE}:latest",
+    f"disk:{RESCUE}:candidate",
     "template:gentoo-rescue-bake",
     "template:gentoo-rescue",
 )
@@ -59,8 +59,8 @@ def check_outputs(*outputs):
     return result.returncode
 
 
-def present(image):
-    return check_outputs(f"disk:{image}:latest") == 0
+def present(image, tag="candidate"):
+    return check_outputs(f"disk:{image}:{tag}") == 0
 
 
 def bundles(directory, rescue=False, selected=None):
@@ -78,7 +78,7 @@ def bundles(directory, rescue=False, selected=None):
         )
 
 
-def submit(recipe, policy, selected=None, *, host_portage_tree):
+def submit(recipe, policy, selected=None, *, host_portage_tree, bootstrap_tag=None):
     rescue = recipe == RESCUE
     recipe_dir = MINIMAL_RECIPE if recipe == MINIMAL else recipe
     variables = {
@@ -88,6 +88,8 @@ def submit(recipe, policy, selected=None, *, host_portage_tree):
         "GETBINPKG": os.environ.get("GETBINPKG", "true"),
         "host_portage_tree": host_portage_tree,
     }
+    if bootstrap_tag:
+        variables["bootstrap_tag"] = bootstrap_tag
     if rescue:
         variables.update(
             rescue_tmpfs=os.environ.get("RESCUE_TMPFS", "false"),
@@ -108,7 +110,8 @@ def submit(recipe, policy, selected=None, *, host_portage_tree):
             document["pipeline"] = [
                 step
                 for step in document["pipeline"]
-                if "build" not in step or step["build"]["name"] == selected
+                if "build" not in step
+                or step["build"]["name"] == f"{selected}:candidate"
             ]
             if not any("build" in step for step in document["pipeline"]):
                 raise ValueError(f"{selected} is missing from {recipe}.yml")
@@ -129,35 +132,48 @@ def submit(recipe, policy, selected=None, *, host_portage_tree):
         crv("build", pipeline, *args, "--wait")
 
 
+def bootstrap(image):
+    for tag in ("candidate", "stable"):
+        if present(image, tag):
+            return tag
+    raise ValueError(f"Missing bootstrap image {image}:candidate or {image}:stable")
+
+
+def prepare_builder(builder, host_portage_tree):
+    if present(builder):
+        return "candidate"
+    if present(builder, "stable"):
+        return "stable"
+    build(builder, "skip", host_portage_tree)
+    return "candidate"
+
+
 def build(image, policy, host_portage_tree):
-    if image in (NODE_BASE, NODE_FULL):
-        ensure(GROUPS[0][0], host_portage_tree)
-        ensure(GROUPS[0][1] if image == NODE_BASE else NODE_BASE, host_portage_tree)
-        submit(image, policy, host_portage_tree=host_portage_tree)
-        return
-    if image == MINIMAL:
-        ensure(GROUPS[1][0], host_portage_tree)
-        submit(MINIMAL, policy, host_portage_tree=host_portage_tree)
-        return
-    if image == RESCUE:
-        ensure(GROUPS[0][0], host_portage_tree)
-        submit(RESCUE, policy, host_portage_tree=host_portage_tree)
+    if image in (NODE_BASE, NODE_FULL, MINIMAL, RESCUE):
+        builder = GROUPS[1 if image == MINIMAL else 0][0]
+        tag = prepare_builder(builder, host_portage_tree)
+        if image in (NODE_BASE, NODE_FULL):
+            ensure(GROUPS[0][1] if image == NODE_BASE else NODE_BASE, host_portage_tree)
+        submit(image, policy, host_portage_tree=host_portage_tree, bootstrap_tag=tag)
         return
     builder, base, seed = next(group for group in GROUPS if image in group)
     if image == builder:
-        if not present(seed):
-            raise ValueError(
-                f"{builder} requires the registered bootstrap seed {seed}:latest"
-            )
         submit(
-            builder.removeprefix("gentoo-"), policy, host_portage_tree=host_portage_tree
+            builder.removeprefix("gentoo-"),
+            policy,
+            host_portage_tree=host_portage_tree,
+            bootstrap_tag=bootstrap(seed),
         )
         return
-    ensure(builder, host_portage_tree)
+    tag = prepare_builder(builder, host_portage_tree)
     if image == seed:
         ensure(base, host_portage_tree)
     submit(
-        base.removeprefix("gentoo-"), policy, image, host_portage_tree=host_portage_tree
+        base.removeprefix("gentoo-"),
+        policy,
+        image,
+        host_portage_tree=host_portage_tree,
+        bootstrap_tag=tag,
     )
 
 
@@ -260,8 +276,8 @@ def main():
                 env={
                     **os.environ,
                     "GENTOO_PORTAGE_TREE": host_portage_tree,
-                    "RESCUE_IMAGE": f"{RESCUE}:latest",
-                    "MINIMAL_IMAGE": f"{MINIMAL}:latest",
+                    "RESCUE_IMAGE": f"{RESCUE}:candidate",
+                    "MINIMAL_IMAGE": f"{MINIMAL}:candidate",
                 },
             )
             for image in RELEASE_IMAGES:
@@ -277,9 +293,14 @@ def main():
             for image in RELEASE_IMAGES if args.all else (args.image or RESCUE,):
                 upload(image, output, host_portage_tree)
         elif command == "dependencies":
-            ensure(GROUPS[0][0], host_portage_tree)
+            prepare_builder(GROUPS[0][0], host_portage_tree)
         elif command == "publish":
-            submit(RESCUE, policy, host_portage_tree=host_portage_tree)
+            submit(
+                RESCUE,
+                policy,
+                host_portage_tree=host_portage_tree,
+                bootstrap_tag=bootstrap(GROUPS[0][0]),
+            )
         elif command in ("check", "ensure"):
             status = check_outputs(*OUTPUTS)
             if command == "check":

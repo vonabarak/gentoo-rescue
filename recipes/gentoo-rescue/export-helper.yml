@@ -6,7 +6,7 @@ templates:
   cpuCount: 2
   ram: 2G
   drives:
-  - diskImage: gentoo-glibc-systemd-headless:latest
+  - diskImage: gentoo-glibc-systemd-headless:candidate
     interface: virtio
     strategy: overlay
   networkInterfaces:

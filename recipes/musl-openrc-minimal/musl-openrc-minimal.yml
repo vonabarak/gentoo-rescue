@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/vonabarak/corvus/refs/heads/main/schema/json/build.schema.json
 vars:
+  bootstrap_tag: stable
   host_portage_tree: /var/db/repos/gentoo
   image_if_exists: update
   cache_dir: /data/corvus-cache
@@ -23,7 +24,7 @@ pipeline:
         tag: gentoo_repo
         readOnly: true
       drives:
-      - diskImage: gentoo-musl-openrc-builder:latest
+      - diskImage: 'gentoo-musl-openrc-builder:{{ bootstrap_tag }}'
         interface: virtio
         strategy: overlay
         cacheType: writeback
@@ -40,7 +41,7 @@ pipeline:
       - network: corvus
       headless: true
 - build:
-    name: gentoo-musl-openrc-minimal
+    name: gentoo-musl-openrc-minimal:candidate
     description: Gentoo musl/OpenRC BIOS/UEFI
     template: gentoo-musl-openrc-minimal-bake
     strategy: from-scratch
@@ -88,7 +89,7 @@ pipeline:
       guestAgent: true
       headless: true
       drives:
-      - diskImage: gentoo-musl-openrc-minimal:latest
+      - diskImage: gentoo-musl-openrc-minimal:candidate
         interface: virtio
         strategy: overlay
       - diskImage: ovmf-code

@@ -1,4 +1,4 @@
-"""Publish the latest registered Gentoo disk and associated downloads."""
+"""Publish the candidate Gentoo disk and associated downloads."""
 
 import argparse
 import fcntl
@@ -61,8 +61,8 @@ def prepare_with_progress(work):
 def prepare(work):
     work.mkdir(parents=True, exist_ok=True)
     with connect() as client:
-        report("Resolving gentoo-rescue:latest")
-        node, image, placement = resolve_image(client)
+        report("Resolving gentoo-rescue:candidate")
+        node, image, placement = resolve_image(client, "gentoo-rescue:candidate")
         with open_raw_image(node, image, placement) as (path, source):
             report(f"Calculating SHA-256 for {path}")
             digest = hashlib.file_digest(source, "sha256")
@@ -170,7 +170,7 @@ def publish(work, raw_path, image, files, manifests):
 
 def prepare_reusable(work, image_name):
     with connect() as client:
-        node, image, placement = resolve_image(client, f"{image_name}:latest")
+        node, image, placement = resolve_image(client, f"{image_name}:candidate")
     path = Path(placement.file_path)
     if image.format != "qcow2" or not path.is_absolute() or not path.is_file():
         raise ValueError(

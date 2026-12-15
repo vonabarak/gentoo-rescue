@@ -85,7 +85,7 @@ def test_export(
         EXPORT["export_rescue_image"](client, tmp_path)
         assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == expected
 
-    client.disks.get.assert_called_once_with("gentoo-rescue:latest")
+    client.disks.get.assert_called_once_with("gentoo-rescue:candidate")
     client.templates.get.assert_called_once_with("gentoo-rescue-export")
     assert template.instantiate.call_args.kwargs == {"node": "first"}
     assert [call[0] for call in vm.method_calls][:2] == ["attach_disk", "start"]
