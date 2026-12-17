@@ -130,10 +130,6 @@ pipeline:
         to: /run/corvus-node-assets/etc/systemd/system/home-corvus-VMs-BaseImagesRO.mount
         mode: '0644'
     - file:
-        from: ./assets/etc/systemd/system/mnt-corvus.mount
-        to: /run/corvus-node-assets/etc/systemd/system/mnt-corvus.mount
-        mode: '0644'
-    - file:
         from: ./assets/etc/systemd/system/opt-corvus-bin.mount
         to: /run/corvus-node-assets/etc/systemd/system/opt-corvus-bin.mount
         mode: '0644'

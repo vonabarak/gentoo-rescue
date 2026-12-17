@@ -129,7 +129,6 @@ class NodeConfiguration(GentooStage):
         for directory in (
             "etc/corvus",
             "opt/corvus/bin",
-            "mnt/corvus",
             "etc/systemd/system",
         ):
             (root / directory).mkdir(parents=True, exist_ok=True)
@@ -140,7 +139,6 @@ class NodeConfiguration(GentooStage):
         copy_asset(
             ASSETS, root, "etc/systemd/system/home-corvus-VMs-BaseImagesRO.mount"
         )
-        copy_asset(ASSETS, root, "etc/systemd/system/mnt-corvus.mount")
         copy_asset(ASSETS, root, "etc/systemd/system/opt-corvus-bin.mount")
         self.command(
             context,
@@ -148,7 +146,6 @@ class NodeConfiguration(GentooStage):
             f"--root={root!s}",
             "enable",
             "opt-corvus-bin.mount",
-            "mnt-corvus.mount",
             "home-corvus-VMs-BaseImagesRO.mount",
             "corvus-tcp-relay.service",
             "sshd.service",
