@@ -32,6 +32,8 @@ def test_install_isolated_and_invalidates_queries() -> None:
         )
     argv = runner.run.call_args.args[0]
     env = runner.run.call_args.kwargs["env"]
+    assert "--buildpkg" in argv
+    assert not any(arg.startswith("--buildpkg-exclude") for arg in argv)
     assert "--usepkg=n" in argv and "--getbinpkg=n" in argv
     assert "SYSROOT" not in env and env["ROOT"] == "/target"
     assert env["FEATURES"].endswith("-getbinpkg")

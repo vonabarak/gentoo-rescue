@@ -111,6 +111,7 @@ class PortageBackend:
             argv.append("--noreplace")
         for option, atoms in (
             ("usepkg-exclude", request.usepkg_exclude),
+            ("buildpkg-exclude", request.usepkg_exclude),
             ("reinstall-atoms", request.reinstall_atoms),
         ):
             if atoms:

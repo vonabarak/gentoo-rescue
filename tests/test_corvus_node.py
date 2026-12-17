@@ -229,13 +229,16 @@ def test_install_source_rebuild_options_and_helper_scratch(tmp_path: Path) -> No
             InstallRequest(
                 ("dev-python/pycapnp",),
                 tmp_path,
-                usepkg_exclude=("dev-python/pycapnp",),
+                usepkg_exclude=("dev-python/pycapnp", "dev-haskell/supervisors"),
                 reinstall_atoms=("dev-python/pycapnp",),
                 tmpdir=tmp_path / "helper-scratch",
             )
         )
     argv = runner.run.call_args.args[0]
-    assert "--usepkg-exclude=dev-python/pycapnp" in argv
+    excluded_atoms = "dev-python/pycapnp dev-haskell/supervisors"
+    assert "--buildpkg" in argv
+    assert f"--usepkg-exclude={excluded_atoms}" in argv
+    assert f"--buildpkg-exclude={excluded_atoms}" in argv
     assert "--reinstall-atoms=dev-python/pycapnp" in argv
     assert "--noreplace" not in argv
     assert runner.run.call_args.kwargs["env"]["PORTAGE_TMPDIR"] == str(
