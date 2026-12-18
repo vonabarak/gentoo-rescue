@@ -129,7 +129,7 @@ def test_single_rebuild_prepares_missing_builder(cli, monkeypatch, flavor):
     builder = f"gentoo-{flavor}-builder"
     base = f"gentoo-{flavor}-headless"
     seed = f"{base}-cloudinit"
-    missing.update({f"disk:{builder}:candidate", f"disk:{builder}:stable"})
+    missing.update({f"disk:{builder}:candidate", f"disk:{builder}:latest"})
     monkeypatch.setenv("GENTOO_PORTAGE_TREE", "/custom/tree")
     assert invoke("rebuild", base, "--host-portage-tree", "/override/tree") == 0
     assert ("check", f"disk:{seed}:candidate") in events
@@ -201,6 +201,17 @@ def test_build_all_policy(cli, monkeypatch, command, policy):
     assert all(event[0] not in {"test", "apply", "upload"} for event in events)
 
 
+def test_publish_uses_latest_builder_when_candidate_is_missing(cli):
+    invoke, events, missing, _ = cli
+    builder = "gentoo-glibc-systemd-builder"
+    missing.add(f"disk:{builder}:candidate")
+    assert invoke("publish") == 0
+    assert ("check", f"disk:{builder}:latest") in events
+    builds = [event for event in events if event[0] == "build"]
+    assert [event[1] for event in builds] == [("gentoo-rescue",)]
+    assert "bootstrap_tag=latest" in builds[0][2]
+
+
 def test_publish_uses_host_tree_from_environment(cli, monkeypatch):
     invoke, events, _, _ = cli
     monkeypatch.setenv("GENTOO_PORTAGE_TREE", "/srv/gentoo tree")
@@ -252,7 +263,7 @@ def test_minimal_rebuild_prepares_missing_musl_builder(cli):
     invoke, events, missing, _ = cli
     minimal = "gentoo-musl-openrc-minimal"
     builder = "gentoo-musl-openrc-builder"
-    missing.update({f"disk:{builder}:candidate", f"disk:{builder}:stable"})
+    missing.update({f"disk:{builder}:candidate", f"disk:{builder}:latest"})
     assert invoke("rebuild", minimal) == 0
     assert ("check", "disk:gentoo-musl-openrc-headless-cloudinit:candidate") in events
     builds = [event for event in events if event[0] == "build"]

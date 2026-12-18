@@ -132,18 +132,18 @@ def submit(recipe, policy, selected=None, *, host_portage_tree, bootstrap_tag=No
         crv("build", pipeline, *args, "--wait")
 
 
-def bootstrap(image):
-    for tag in ("candidate", "stable"):
+def bootstrap(image, fallback="stable"):
+    for tag in ("candidate", fallback):
         if present(image, tag):
             return tag
-    raise ValueError(f"Missing bootstrap image {image}:candidate or {image}:stable")
+    raise ValueError(f"Missing bootstrap image {image}:candidate or {image}:{fallback}")
 
 
 def prepare_builder(builder, host_portage_tree):
     if present(builder):
         return "candidate"
-    if present(builder, "stable"):
-        return "stable"
+    if present(builder, "latest"):
+        return "latest"
     build(builder, "skip", host_portage_tree)
     return "candidate"
 
@@ -299,7 +299,7 @@ def main():
                 RESCUE,
                 policy,
                 host_portage_tree=host_portage_tree,
-                bootstrap_tag=bootstrap(GROUPS[0][0]),
+                bootstrap_tag=bootstrap(GROUPS[0][0], fallback="latest"),
             )
         elif command in ("check", "ensure"):
             status = check_outputs(*OUTPUTS)

@@ -96,7 +96,7 @@ The build reports the compressed root filesystem size and available ext4 space.
 First writable boot expands storage to the USB stick's capacity.
 
 Rescue builds prefer `gentoo-glibc-systemd-builder:candidate` and fall back
-to `gentoo-glibc-systemd-builder:stable`. When neither exists, the build script
+to `gentoo-glibc-systemd-builder:latest`. When neither exists, the build script
 creates a candidate builder from the matching cloud-init seed, preferring
 `:candidate` and falling back to `:stable`. Rescue builds default to
 `IMAGE_POLICY=update`, skipping publication
