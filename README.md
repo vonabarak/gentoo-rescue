@@ -55,6 +55,20 @@ starting a build. The node must be able to read the selected directory.
 Existing `GENTOO_CACHE_DIR/portage` generations can be deleted once older
 builders that use them have been retired.
 
+### Building on an 8 GiB host
+
+The default bake VM uses 5 GiB RAM and two vCPUs. Run one build or boot
+test VM at a time and keep host swap enabled. The defaults were sized for an
+8 GiB host with 10 GiB of swap. Stop idle retained builders before the next
+run, keeping their disks for diagnosis.
+
+Set `BAKE_RAM` and `BUILD_JOBS` to override the default 5 GiB allocation and
+two compiler jobs. The corresponding direct `crv build` variables are
+`bake_ram` and `build_jobs`. Portage builds one package at a time. Allow disk
+space for the builder overlay, package scratch space and caches, and output
+images. The full Corvus recipe also needs 4 GiB for temporary guest swap.
+Cold source builds can take several hours.
+
 ### Corvus Gentoo test nodes
 
 `corvus-test-node-base` layers the nested VM tooling, PostgreSQL, VDE networking,
@@ -85,12 +99,10 @@ Use `make plan IMAGE=corvus-test-node-base` or
 
 The package installation root defaults to a directory at `/mnt/sysroot`
 on the bake VM's system disk. Allow free space there for the uncompressed
-installation and build scratch files. Use `make build-image IMAGE=gentoo-rescue RESCUE_TMPFS=true`
-to stage the installation in a 16 GiB tmpfs. The bake VM defaults to 32 GiB
-of RAM. Use `make build-image IMAGE=gentoo-rescue BAKE_RAM=16G` to request a smaller disk-backed builder.
-Memory needs depend on which packages and kernel artifacts are cached.
-For direct `crv build` calls, the corresponding variables are `rescue_tmpfs`
-and `bake_ram`.
+installation and build scratch files. On a larger host, use
+`make build-image IMAGE=gentoo-rescue RESCUE_TMPFS=true BAKE_RAM=24G` to stage
+the installation in a 16 GiB tmpfs. This option requires at least 20 GiB of
+usable guest RAM. The direct Corvus variable is `rescue_tmpfs`.
 
 The build reports the compressed root filesystem size and available ext4 space.
 First writable boot expands storage to the USB stick's capacity.

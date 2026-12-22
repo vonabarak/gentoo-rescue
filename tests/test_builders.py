@@ -260,3 +260,9 @@ def test_overlay_builder_disables_automatic_efi_mount(
         "0",
         "2",
     ]
+
+
+def test_seed_builder_uses_disk_backed_scratch():
+    from imgkiln.gentoo.builders import BuilderWorkspaceStage
+
+    assert BuilderWorkspaceStage.scratch_directory == "/var/lib"

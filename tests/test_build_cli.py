@@ -285,3 +285,46 @@ def test_full_node_build_prepares_shared_base(cli):
     ]
     assert "image_if_exists=skip" in builds[0][2]
     assert all(event[0] != "upload" for event in events)
+
+
+def test_low_memory_defaults_and_overrides(cli, monkeypatch):
+    invoke, events, _, _ = cli
+    monkeypatch.delenv("BAKE_RAM", raising=False)
+    monkeypatch.delenv("BUILD_JOBS", raising=False)
+    assert invoke("build") == 0
+    builds = [event for event in events if event[0] == "build"]
+    assert len(builds) == 10
+    assert all(
+        "bake_ram=5G" in event[2] and "build_jobs=2" in event[2] for event in builds
+    )
+
+    events.clear()
+    monkeypatch.setenv("BAKE_RAM", "6G")
+    monkeypatch.setenv("BUILD_JOBS", "1")
+    assert invoke("build", "gentoo-musl-openrc-builder") == 0
+    args = next(event[2] for event in events if event[0] == "build")
+    assert "bake_ram=6G" in args and "build_jobs=1" in args
+
+
+def test_direct_recipe_build_defaults():
+    for path in sorted((ROOT / "recipes").glob("*/*.yml")):
+        document = yaml.safe_load(path.read_text())
+        if "pipeline" not in document:
+            continue
+        assert document["vars"]["bake_ram"] == "5G", path
+        assert document["vars"]["build_jobs"] == "2", path
+        templates = {
+            template["name"]: template
+            for step in document["pipeline"]
+            for template in step.get("apply", {}).get("templates", [])
+        }
+        for step in document["pipeline"]:
+            if "build" not in step:
+                continue
+            build = step["build"]
+            template = templates[build["template"]]
+            assert template["ram"] == "{{ bake_ram }}", path
+            assert template["cpuCount"] == 2, path
+            assert build["shellDefaults"]["env"]["BUILD_JOBS"] == "{{ build_jobs }}", (
+                path
+            )

@@ -10,6 +10,18 @@ from typing import Protocol
 from .core import CommandRunner
 
 
+def build_jobs() -> int:
+    value = os.environ.get("BUILD_JOBS", "2")
+    if not value.isascii() or not value.isdecimal() or int(value) < 1:
+        raise ValueError("BUILD_JOBS must be a positive integer")
+    return int(value)
+
+
+def package_build_environment() -> dict[str, str]:
+    jobs = build_jobs()
+    return {"MAKEOPTS": f"-j{jobs}", "CARGO_BUILD_JOBS": str(jobs)}
+
+
 @dataclass(frozen=True)
 class InstallRequest:
     """Describe package atoms, destination root, and binary package preferences."""
@@ -84,6 +96,7 @@ class PortageBackend:
             raise ValueError("An installation requires package atoms")
         environment = dict(os.environ)
         environment.pop("SYSROOT", None)
+        environment.update(package_build_environment())
         environment["ROOT"] = str(request.root)
         if request.tmpdir is not None:
             environment["PORTAGE_TMPDIR"] = str(request.tmpdir)
@@ -94,6 +107,7 @@ class PortageBackend:
         argv = [
             "emerge",
             "--ignore-default-opts",
+            "--jobs=1",
             "--buildpkg",
             "--binpkg-respect-use=y",
             "--binpkg-changed-deps=" + ("y" if request.binpkg_changed_deps else "n"),

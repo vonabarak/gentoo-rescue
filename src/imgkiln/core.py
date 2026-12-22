@@ -18,7 +18,7 @@ class CommandRunner:
         argv: Sequence[str],
         *,
         env: dict[str, str],
-        timeout: float = 28800,
+        timeout: float = 72000,
         input: bytes | None = None,
     ) -> None:
         process = subprocess.Popen(

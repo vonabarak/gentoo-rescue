@@ -28,6 +28,28 @@ PORTAGE_CONFIG = (
 )
 
 
+class DevelopmentWorkspace(DeferredProfileWorkspaceStage):
+    """Provide disk-backed swap for large Haskell compilation and link steps."""
+
+    def execute(self, context: BuildContext) -> None:
+        super().execute(context)
+        scratch = Path(str(context.artifacts["scratch"]))
+        swap = scratch / "build.swap"
+        swap.touch(mode=0o600, exist_ok=False)
+        self.command(
+            context,
+            "dd",
+            "if=/dev/zero",
+            f"of={swap}",
+            "bs=1M",
+            "count=4096",
+            "status=none",
+        )
+        self.command(context, "mkswap", str(swap))
+        self.command(context, "swapon", str(swap))
+        context.own(lambda: self.command(context, "swapoff", str(swap)))
+
+
 class DevelopmentPackages(PackageInstallStage):
     """Install the live Corvus package and its build dependencies in the artifact."""
 
@@ -131,7 +153,7 @@ def build_recipe(settings: Settings) -> ImageRecipe:
     """Compose the development overlay without executing it."""
     return ImageRecipe(
         [
-            DeferredProfileWorkspaceStage(settings),
+            DevelopmentWorkspace(settings),
             OverlayRepositoryStage(
                 settings,
                 asset_root=ASSETS,

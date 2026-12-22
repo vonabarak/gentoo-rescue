@@ -24,7 +24,7 @@ from imgkiln.gentoo import (
     write,
 )
 from imgkiln.gentoo.disk import mount_image, partition_device
-from imgkiln.portage import PortageBackend
+from imgkiln.portage import PortageBackend, package_build_environment
 
 NAME = "gentoo-musl-openrc-minimal"
 ASSETS = Path("/run/musl-openrc-minimal-assets")
@@ -140,11 +140,13 @@ class MinimalPackages(PackageInstallStage):
             context,
             "emerge",
             "--ignore-default-opts",
+            "--jobs=1",
             "--usepkg=n",
             "--getbinpkg=n",
             "--buildpkg=n",
             "sys-apps/busybox",
             ROOT=str(context.root),
+            **package_build_environment(),
         )
 
         for library in ("libstdc++.so.6", "libgcc_s.so.1"):

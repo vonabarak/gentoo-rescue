@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 from ..core import BuildContext
+from ..portage import build_jobs
 from ._validation import validate_kernel
 from .base import GentooStage
 from .settings import Settings
@@ -71,7 +72,7 @@ class KernelStage(GentooStage):
             f"linux-{base}-gentoo" + (f"-r{revision}" if separator else "")
         )
         shutil.copyfile(self.settings.kernel_config, source / ".config")
-        jobs = os.cpu_count() or 1
+        jobs = build_jobs()
         common = ("make", "-C", str(source), f"-j{jobs}", "ARCH=x86_64")
         self.command(context, *common, "olddefconfig")
         self.command(context, *common, "bzImage", "modules")

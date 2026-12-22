@@ -1,5 +1,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/vonabarak/corvus/refs/heads/main/schema/json/build.schema.json
 vars:
+  bake_ram: '5G'
+  build_jobs: '2'
   bootstrap_tag: stable
   host_portage_tree: /var/db/repos/gentoo
   image_if_exists: update
@@ -11,8 +13,8 @@ pipeline:
     templates:
     - name: gentoo-glibc-systemd-builder-bake
       hidden: true
-      cpuCount: 8
-      ram: 16G
+      cpuCount: 2
+      ram: '{{ bake_ram }}'
       cloudInit: true
       guestAgent: true
       startupTimeoutSec: 1200
@@ -55,6 +57,7 @@ pipeline:
     shellDefaults:
       preamble: set -eux
       env:
+        BUILD_JOBS: '{{ build_jobs }}'
         USEPKG: '{{ USEPKG }}'
         GETBINPKG: '{{ GETBINPKG }}'
         IMAGE_LIBC: glibc
@@ -74,7 +77,7 @@ pipeline:
         mode: '0644'
     - shell:
         inline: python3 /run/glibc-systemd-headless.pyz
-        timeoutSec: 28800
+        timeoutSec: 86400
     cleanup: onSuccess
 - build:
     name: gentoo-glibc-systemd-headless-cloudinit:candidate
@@ -91,6 +94,7 @@ pipeline:
     shellDefaults:
       preamble: set -eux
       env:
+        BUILD_JOBS: '{{ build_jobs }}'
         USEPKG: '{{ USEPKG }}'
         GETBINPKG: '{{ GETBINPKG }}'
         IMAGE_LIBC: glibc
@@ -105,5 +109,5 @@ pipeline:
         mode: '0644'
     - shell:
         inline: python3 /run/build-cloudinit.pyz
-        timeoutSec: 28800
+        timeoutSec: 86400
     cleanup: onSuccess

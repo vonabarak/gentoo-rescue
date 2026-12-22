@@ -83,6 +83,8 @@ def submit(recipe, policy, selected=None, *, host_portage_tree, bootstrap_tag=No
     recipe_dir = MINIMAL_RECIPE if recipe == MINIMAL else recipe
     variables = {
         "image_if_exists": policy,
+        "bake_ram": os.environ.get("BAKE_RAM", "5G"),
+        "build_jobs": os.environ.get("BUILD_JOBS", "2"),
         "cache_dir": os.environ.get("GENTOO_CACHE_DIR", "/data/corvus-cache"),
         "USEPKG": os.environ.get("USEPKG", "true"),
         "GETBINPKG": os.environ.get("GETBINPKG", "true"),
@@ -93,7 +95,6 @@ def submit(recipe, policy, selected=None, *, host_portage_tree, bootstrap_tag=No
     if rescue:
         variables.update(
             rescue_tmpfs=os.environ.get("RESCUE_TMPFS", "false"),
-            bake_ram=os.environ.get("BAKE_RAM", "32G"),
         )
     with tempfile.TemporaryDirectory(prefix="gentoo-build-") as temp:
         directory = Path(temp) / recipe_dir

@@ -16,7 +16,7 @@ from imgkiln.gentoo.finalize import FinalizeStage
 from imgkiln.gentoo.mounts import Mounts
 from imgkiln.gentoo.packages import GlibcPackageInstallStage
 from imgkiln.gentoo.repository import RepositoryStage
-from imgkiln.portage import InstallRequest, PortageBackend
+from imgkiln.portage import InstallRequest, PortageBackend, build_jobs
 
 GCC_RUNTIME = (
     "libgcc_s.so.1",
@@ -198,6 +198,16 @@ class RescueDiskStage(GentooStage):
         self.use_tmpfs = use_tmpfs
 
     def validate(self, context: BuildContext) -> None:
+        if self.use_tmpfs:
+            for line in Path("/proc/meminfo").read_text().splitlines():
+                if line.startswith("MemTotal:"):
+                    if int(line.split()[1]) >= 20 * 1024 * 1024:
+                        break
+                    raise ValueError(
+                        "RESCUE_TMPFS requires at least 20 GiB of guest memory"
+                    )
+            else:
+                raise ValueError("Cannot determine guest memory for RESCUE_TMPFS")
         validate_disk(self.settings.disk)
         for tool in (
             "wipefs",
@@ -697,6 +707,8 @@ class RescuePackStage(GentooStage):
                 "xz",
                 "-b",
                 "1M",
+                "-processors",
+                str(build_jobs()),
                 "-mem",
                 "2G",
                 # Squashfs-tools 4.7.5 can race while checking duplicate fragments.

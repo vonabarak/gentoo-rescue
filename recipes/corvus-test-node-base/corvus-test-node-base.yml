@@ -1,4 +1,6 @@
 vars:
+  bake_ram: '5G'
+  build_jobs: '2'
   bootstrap_tag: stable
   host_portage_tree: /var/db/repos/gentoo
   image_if_exists: update
@@ -11,8 +13,8 @@ pipeline:
     - name: corvus-test-node-base-bake
       hidden: true
       headless: true
-      cpuCount: 8
-      ram: 16G
+      cpuCount: 2
+      ram: '{{ bake_ram }}'
       cloudInit: true
       guestAgent: true
       startupTimeoutSec: 1200
@@ -53,6 +55,7 @@ pipeline:
     shellDefaults:
       preamble: set -eux
       env:
+        BUILD_JOBS: '{{ build_jobs }}'
         USEPKG: '{{ USEPKG }}'
         GETBINPKG: '{{ GETBINPKG }}'
         IMAGE_LIBC: glibc
@@ -143,5 +146,5 @@ pipeline:
         mode: '0644'
     - shell:
         inline: python3 /run/corvus-test-node-base.pyz
-        timeoutSec: 18000
+        timeoutSec: 86400
     cleanup: onSuccess

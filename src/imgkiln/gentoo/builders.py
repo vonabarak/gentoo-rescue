@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 from ..core import BuildContext
-from ..portage import InstallRequest, PortageBackend
+from ..portage import InstallRequest, PortageBackend, package_build_environment
 from ._files import asset, link, remove, write
 from .base import GentooStage
 from .finalize import FinalizeStage
@@ -47,7 +47,7 @@ TOOLS = (
 class BuilderWorkspaceStage(WorkspaceStage):
     """Prepare caches for an in-place glibc builder without selecting a target disk."""
 
-    scratch_directory = "/run"
+    scratch_directory = "/var/lib"
 
     def validate(self, context: BuildContext) -> None:
         if os.geteuid() != 0 or context.root != Path("/"):
@@ -214,8 +214,11 @@ class MuslBuilderToolsStage(GentooStage):
         self.chroot_string(context, "getuto")
         self.chroot(
             context,
+            "env",
+            *(f"{key}={value}" for key, value in package_build_environment().items()),
             "emerge",
             "--ignore-default-opts",
+            "--jobs=1",
             "--buildpkg",
             "--noreplace",
             "--binpkg-respect-use=y",
