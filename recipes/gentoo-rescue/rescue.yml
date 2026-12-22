@@ -14,6 +14,7 @@ pipeline:
     templates:
     - name: gentoo-rescue-bake
       hidden: true
+      headless: true
       cpuCount: 2
       ram: '{{ bake_ram }}'
       cloudInit: true

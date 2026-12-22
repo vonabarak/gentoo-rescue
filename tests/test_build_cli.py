@@ -323,6 +323,7 @@ def test_direct_recipe_build_defaults():
                 continue
             build = step["build"]
             template = templates[build["template"]]
+            assert template.get("headless") is True, path
             assert template["ram"] == "{{ bake_ram }}", path
             assert template["cpuCount"] == 2, path
             assert build["shellDefaults"]["env"]["BUILD_JOBS"] == "{{ build_jobs }}", (

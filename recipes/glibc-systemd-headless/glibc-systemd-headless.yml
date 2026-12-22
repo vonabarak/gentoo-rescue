@@ -13,6 +13,7 @@ pipeline:
     templates:
     - name: gentoo-glibc-systemd-builder-bake
       hidden: true
+      headless: true
       cpuCount: 2
       ram: '{{ bake_ram }}'
       cloudInit: true
