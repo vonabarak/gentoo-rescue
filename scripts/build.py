@@ -269,73 +269,78 @@ def main():
             and not Path(host_portage_tree).is_absolute()
         ):
             raise ValueError("The host Portage tree path must be absolute")
-        if command is None:
-            build_all(policy, host_portage_tree)
-            run_tests("not integration")
-            run_tests(
-                "integration",
-                env={
-                    **os.environ,
-                    "GENTOO_PORTAGE_TREE": host_portage_tree,
-                    "RESCUE_IMAGE": f"{RESCUE}:candidate",
-                    "MINIMAL_IMAGE": f"{MINIMAL}:candidate",
-                },
-            )
-            for image in RELEASE_IMAGES:
-                upload(image, output, host_portage_tree)
-        elif command in ("build", "rebuild"):
-            if command == "rebuild":
-                policy = "overwrite"
-            if args.image is None:
+        match command:
+            case None:
+                run("doas", "eix-sync", check=True)
                 build_all(policy, host_portage_tree)
-            else:
-                build(args.image, policy, host_portage_tree)
-        elif command == "upload":
-            for image in RELEASE_IMAGES if args.all else (args.image or RESCUE,):
-                upload(image, output, host_portage_tree)
-        elif command == "dependencies":
-            prepare_builder(GROUPS[0][0], host_portage_tree)
-        elif command == "publish":
-            submit(
-                RESCUE,
-                policy,
-                host_portage_tree=host_portage_tree,
-                bootstrap_tag=bootstrap(GROUPS[0][0], fallback="latest"),
-            )
-        elif command in ("check", "ensure"):
-            status = check_outputs(*OUTPUTS)
-            if command == "check":
-                return status
-            if status:
-                build(RESCUE, "skip", host_portage_tree)
-        elif command in ("bundle", "plan"):
-            image = os.environ.get("IMAGE") or RESCUE
-            if image not in (RESCUE, MINIMAL, NODE_BASE, NODE_FULL):
-                raise ValueError(f"No standalone stage plan for {image}")
-            directory = RECIPES / (MINIMAL_RECIPE if image == MINIMAL else image)
-            bundles(directory, rescue=image == RESCUE)
-            if command == "plan":
-                python(
-                    "-I",
-                    directory / "build.pyz",
-                    env={**os.environ, "IMAGE_BUILD_PLAN": "1"},
+                run_tests("not integration")
+                run_tests(
+                    "integration",
+                    env={
+                        **os.environ,
+                        "GENTOO_PORTAGE_TREE": host_portage_tree,
+                        "RESCUE_IMAGE": f"{RESCUE}:candidate",
+                        "MINIMAL_IMAGE": f"{MINIMAL}:candidate",
+                    },
                 )
-        elif command == "export":
-            export_helper(host_portage_tree)
-            python(ROOT / "scripts/export.py", output)
-        elif command == "clean":
-            try:
-                shutil.rmtree(ROOT / "build")
-            except FileNotFoundError:
-                pass
-        elif command in ("test", "test-integration"):
-            run_tests(
-                "integration" if command == "test-integration" else "not integration"
-            )
-        elif command == "usb-write":
-            python(ROOT / "scripts/write_usb.py", args.device)
-        elif command == "usb-update":
-            python(ROOT / "scripts/update_usb.py", args.device, "--source", output)
+                for image in RELEASE_IMAGES:
+                    upload(image, output, host_portage_tree)
+                crv("disk", "cleanup", "--all")
+            case "build" | "rebuild":
+                if command == "rebuild":
+                    policy = "overwrite"
+                if args.image is None:
+                    build_all(policy, host_portage_tree)
+                else:
+                    build(args.image, policy, host_portage_tree)
+            case "upload":
+                for image in RELEASE_IMAGES if args.all else (args.image or RESCUE,):
+                    upload(image, output, host_portage_tree)
+            case "dependencies":
+                prepare_builder(GROUPS[0][0], host_portage_tree)
+            case "publish":
+                submit(
+                    RESCUE,
+                    policy,
+                    host_portage_tree=host_portage_tree,
+                    bootstrap_tag=bootstrap(GROUPS[0][0], fallback="latest"),
+                )
+            case "check" | "ensure":
+                status = check_outputs(*OUTPUTS)
+                if command == "check":
+                    return status
+                if status:
+                    build(RESCUE, "skip", host_portage_tree)
+            case "bundle" | "plan":
+                image = os.environ.get("IMAGE") or RESCUE
+                if image not in (RESCUE, MINIMAL, NODE_BASE, NODE_FULL):
+                    raise ValueError(f"No standalone stage plan for {image}")
+                directory = RECIPES / (MINIMAL_RECIPE if image == MINIMAL else image)
+                bundles(directory, rescue=image == RESCUE)
+                if command == "plan":
+                    python(
+                        "-I",
+                        directory / "build.pyz",
+                        env={**os.environ, "IMAGE_BUILD_PLAN": "1"},
+                    )
+            case "export":
+                export_helper(host_portage_tree)
+                python(ROOT / "scripts/export.py", output)
+            case "clean":
+                try:
+                    shutil.rmtree(ROOT / "build")
+                except FileNotFoundError:
+                    pass
+            case "test" | "test-integration":
+                run_tests(
+                    "integration"
+                    if command == "test-integration"
+                    else "not integration"
+                )
+            case "usb-write":
+                python(ROOT / "scripts/write_usb.py", args.device)
+            case "usb-update":
+                python(ROOT / "scripts/update_usb.py", args.device, "--source", output)
     except subprocess.CalledProcessError as exc:
         parser.exit(
             exc.returncode if exc.returncode > 0 else 128 - exc.returncode, f"{exc}\n"

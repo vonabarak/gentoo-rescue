@@ -19,12 +19,20 @@ def cli(monkeypatch):
     monkeypatch.delenv("IMAGE_POLICY", raising=False)
 
     def run(*args, **kwargs):
+        if args == ("doas", "eix-sync"):
+            assert kwargs == {"check": True}
+            events.append(("sync",))
+            return subprocess.CompletedProcess(args, 0)
         if args[0] == "bash":
             events.append(("check", args[2]))
             return subprocess.CompletedProcess(args, 3 if args[2] in missing else 0)
         raise AssertionError(args)
 
     def crv(action, path, *args):
+        if action == "disk":
+            assert (path, *args) == ("cleanup", "--all")
+            events.append(("cleanup",))
+            return
         if action == "apply":
             events.append(("apply", path.name))
             return
@@ -92,6 +100,8 @@ def test_default_builds_tests_then_uploads(cli, monkeypatch):
     monkeypatch.setenv("RESCUE_IMAGE", "gentoo-rescue:older")
     monkeypatch.setenv("MINIMAL_IMAGE", "gentoo-musl-openrc-minimal:older")
     assert invoke() == 0
+    assert events[0] == ("sync",)
+    assert events[-1] == ("cleanup",)
     images = [
         "gentoo-glibc-systemd-headless",
         "gentoo-musl-openrc-headless",
@@ -163,7 +173,9 @@ def test_build_failure_prevents_tests_and_upload(cli, monkeypatch):
     with pytest.raises(SystemExit) as error:
         invoke()
     assert error.value.code == 7
-    assert all(event[0] not in {"test", "apply", "upload"} for event in events)
+    assert all(
+        event[0] not in {"test", "apply", "upload", "cleanup"} for event in events
+    )
 
 
 @pytest.mark.parametrize(
@@ -183,7 +195,7 @@ def test_test_failure_prevents_upload(cli, monkeypatch, markers):
         invoke()
     assert error.value.code == 5
     assert tuple(event[1] for event in events if event[0] == "test") == markers
-    assert all(event[0] not in {"apply", "upload"} for event in events)
+    assert all(event[0] not in {"apply", "upload", "cleanup"} for event in events)
 
 
 @pytest.mark.parametrize(
@@ -329,3 +341,32 @@ def test_direct_recipe_build_defaults():
             assert build["shellDefaults"]["env"]["BUILD_JOBS"] == "{{ build_jobs }}", (
                 path
             )
+
+
+@pytest.mark.parametrize("step", ["sync", "upload", "cleanup"])
+def test_default_workflow_command_failure(cli, monkeypatch, step):
+    invoke, events, _, namespace = cli
+    helper = {"sync": "run", "upload": "python", "cleanup": "crv"}[step]
+    original = namespace[helper]
+
+    def fail(*args, **kwargs):
+        original(*args, **kwargs)
+        if events[-1] == (step,) or (step == "upload" and events[-1][0] == "upload"):
+            raise subprocess.CalledProcessError(9, args)
+
+    monkeypatch.setitem(namespace, helper, fail)
+    with pytest.raises(SystemExit) as error:
+        invoke()
+    assert error.value.code == 9
+    assert events[-1][0] == step
+    if step == "sync":
+        assert events == [("sync",)]
+    if step == "upload":
+        assert sum(event[0] == "upload" for event in events) == 1
+
+
+@pytest.mark.parametrize("command", ["build", "upload"])
+def test_explicit_commands_skip_sync_and_cleanup(cli, command):
+    invoke, events, _, _ = cli
+    assert invoke(command) == 0
+    assert all(event[0] not in {"sync", "cleanup"} for event in events)

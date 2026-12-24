@@ -20,7 +20,9 @@ Run the release workflow on the first Corvus node with access to its local
 image files and the download server. Plain `make` runs the same workflow.
 Register the `corvus` SSH key for the local full test-node image and configure
 the [integration test prerequisites](#validation). Uploads start after both
-test suites pass.
+test suites pass. The default workflow runs `doas eix-sync` before building
+and `crv disk cleanup --all` after every upload succeeds. For unattended
+runs, configure noninteractive `doas` authorization for `eix-sync`.
 
 Use `make build` to build all ten images with the current image policy or
 `make rebuild` to build all ten with the `overwrite` policy. To build the

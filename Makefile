@@ -4,7 +4,7 @@ PYTHON ?= python3
 .PHONY: all build rebuild build-image upload-image dependencies publish ensure check
 .PHONY: bundle plan export upload upload-page clean test test-integration usb-write usb-update
 
-# Build all images, run both test suites, and upload the public images.
+# Sync Portage, build and test images, upload releases, and clean up old versions.
 all:
 	"$(PYTHON)" scripts/build.py
 
