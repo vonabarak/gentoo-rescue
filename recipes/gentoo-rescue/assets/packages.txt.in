@@ -1,0 +1,4 @@
+Build datetime: @BUILD_TIME@
+Kernel release: @KERNEL_RELEASE@
+
+@PACKAGE_ROWS@

@@ -188,8 +188,10 @@ packages.txt
 SHA256SUMS
 ```
 
-The build records its UTC timestamp and all installed Gentoo package versions
-in `packages.txt`, with one package and version per line.
+The build records its UTC timestamp, the compiled kernel release, and all
+installed Gentoo package versions in `packages.txt`, with one package and
+version per line. The `rescue-update` preview shows the kernel release when
+it differs between inventories or is newly recorded.
 It appears at `/root/packages.txt` on writable and copy-to-RAM boots.
 
 A custom generic dracut module mounts this partition under

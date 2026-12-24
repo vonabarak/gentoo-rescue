@@ -171,11 +171,14 @@ def test_cleanup_does_not_publish_image(tmp_path: Path, rescue: ModuleType) -> N
         (modules / name).symlink_to("/usr/src/linux")
     with patch.object(stage, "reset_identity"):
         stage.execute(context)
-    header, blank, *packages = (tmp_path / "packages.txt").read_text().splitlines()
+    header, kernel, blank, *packages = (
+        (tmp_path / "packages.txt").read_text().splitlines()
+    )
     assert header.startswith("Build datetime: ")
     timestamp = header.removeprefix("Build datetime: ")
     assert timestamp.endswith("Z")
     datetime.fromisoformat(timestamp)
+    assert kernel == "Kernel release: 6.12-gentoo"
     assert blank == ""
     assert packages == ["sys-devel/gcc 14.3.0-r1", "sys-devel/gcc 15"]
     stage.verify(context)

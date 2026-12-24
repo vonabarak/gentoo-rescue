@@ -162,6 +162,7 @@ class RescueRepositoryStage(RepositoryStage):
             "systemd/network.conf",
             "systemd/autologin.conf",
             "grub/grub.cfg.in",
+            "packages.txt.in",
         ):
             if not (ASSETS / name).is_file():
                 raise ValueError(f"Missing rescue asset: {name}")
@@ -618,11 +619,16 @@ class RescueCleanupStage(FinalizeStage):
             .isoformat(timespec="seconds")
             .replace("+00:00", "Z")
         )
+        kernel = str(context.artifacts["kernel"])
+        validate_kernel(kernel)
+        package_rows = "\n".join(f"{name} {version}" for name, version in sorted(rows))
         report = (
-            f"Build datetime: {build_time}\n"
-            f"\n"
+            (ASSETS / "packages.txt.in")
+            .read_text(encoding="utf-8")
+            .replace("@BUILD_TIME@", build_time)
+            .replace("@KERNEL_RELEASE@", kernel)
+            .replace("@PACKAGE_ROWS@", package_rows)
         )
-        report += "".join(f"{name} {version}\n" for name, version in sorted(rows))
         destination = Path(str(context.artifacts["media"])) / "packages.txt"
         destination.write_text(report, encoding="utf-8")
         destination.chmod(0o644)

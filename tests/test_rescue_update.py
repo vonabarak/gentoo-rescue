@@ -257,3 +257,39 @@ def test_live_meter_only_for_terminal_downloads(release, tmp_path):
     assert "vmlinuz 1 1" in meters
     assert "vmlinuz 0 0" in meters
     assert "SHA256SUMS 0 0" in meters
+
+
+@pytest.mark.parametrize("local_release", ["6.18.63-gentoo", "6.18.64-gentoo", None])
+def test_kernel_release_preview(release, tmp_path, local_release):
+    usb, server = release
+    published_release = "6.18.64-gentoo"
+
+    def inventory(kernel, package_version):
+        kernel_line = f"Kernel release: {kernel}\n" if kernel else ""
+        header = "Build datetime: 2026-01-01T00:00:00Z"
+        return (
+            f"{header}\n"
+            f"{kernel_line}\n"
+            f"sys-apps/portage {package_version}\n"
+        )
+
+    (usb / "packages.txt").write_text(inventory(local_release, "3.0.75"))
+    (server / "packages.txt").write_text(inventory(published_release, "3.0.76"))
+
+    result = run_update(tmp_path, "")
+    assert result.returncode == 1
+    assert "Use --yes" in result.stderr
+    preview, carrier, _ = result.stdout.partition("Boot carrier: ")
+    assert carrier
+    assert "sys-apps/portage 3.0.75" in preview
+    assert "sys-apps/portage 3.0.76" in preview
+    kernel_rows = [
+        line.split() for line in preview.splitlines() if "Kernel release:" in line
+    ]
+    new = ["Kernel", "release:", published_release]
+    if local_release == published_release:
+        assert kernel_rows == []
+    elif local_release is None:
+        assert kernel_rows == [[">", *new]]
+    else:
+        assert kernel_rows == [["Kernel", "release:", local_release, "|", *new]]
