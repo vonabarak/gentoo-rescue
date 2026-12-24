@@ -1,0 +1,10 @@
+[Unit]
+Description=Rebuild and upload the Gentoo rescue image daily
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+

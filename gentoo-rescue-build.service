@@ -1,0 +1,8 @@
+[Unit]
+Description=Rebuild, check, and upload the Gentoo rescue image
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Work/gentoo-rescue
+ExecStart=/usr/bin/make
+
