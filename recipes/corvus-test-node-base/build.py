@@ -69,6 +69,7 @@ class NodePackages(PackageInstallStage):
         "dev-python/click",
         "dev-python/cryptography",
         "dev-python/jinja2",
+        "dev-python/psycopg:0",
         "dev-python/pyyaml",
         "dev-python/pycapnp",
         "dev-python/uvicorn",
