@@ -148,8 +148,9 @@ class Stage3Stage(GentooStage):
             raise ValueError("Expected official HTTPS musl stage3 URL")
 
     def execute(self, context: BuildContext) -> None:
-        for relative in ("packages/x86-64_musl", "kernels/musl-openrc"):
-            (self.settings.cache / relative).mkdir(parents=True, exist_ok=True)
+        (self.settings.cache / "packages/x86-64_musl").mkdir(
+            parents=True, exist_ok=True
+        )
         digest = os.environ["MUSL_STAGE3_SHA256"].lower()
         archive = self.settings.cache / "distfiles" / f"corvus-musl-{digest}.tar.xz"
 

@@ -73,7 +73,7 @@ pipeline:
         to: /run/glibc-systemd-headless.pyz
         mode: '0644'
     - file:
-        from: ../common/kernel/gentoo-kernel
+        from: ../common/kernel/corvus-vm.config
         to: /run/corvus-kernel-config
         mode: '0644'
     - shell:

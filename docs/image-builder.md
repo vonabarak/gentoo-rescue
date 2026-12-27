@@ -116,7 +116,7 @@ root; `MuslPackageInstallStage` bootstraps native musl/OpenRC system packages.
 `KernelStage` installs kernel sources into the builder, compiles using the
 provided configuration, and installs the kernel and modules into the target.
 Its optional `cache_prefix` constructor argument changes the archive filename
-prefix from `kernel` while retaining the source revision and configuration digest.
+prefix from `corvus-vm` while retaining the source revision and configuration digest.
 `SystemdConfigurationStage` configures glibc locales and systemd networking,
 DNS, SSH, QGA, and serial login. `OpenRCConfigurationStage` configures the
 corresponding OpenRC services, dhcpcd, logging, C.UTF-8, and VSOCK forwarding to SSH.
@@ -141,7 +141,10 @@ installation. The node operator is responsible for updating the tree.
 
 Distfiles are shared across flavors; package
 caches and binhosts are separated by Portage variant. Kernel archives live under
-`kernels/<libc>-<init>/`, keyed by source revision and configuration SHA-256.
+`kernels/` and are shared across flavors. Archive filenames use
+`<prefix>-<source-version>-<config-sha256>.tar.gz`, with the revision included in
+the source version. New builds populate the shared directory on cache misses.
+Older builds can still use archives under `kernels/<libc>-<init>/`.
 A shared `python-build.lock` serializes Python builds using the same cache.
 
 ## Use the library from a flavor script

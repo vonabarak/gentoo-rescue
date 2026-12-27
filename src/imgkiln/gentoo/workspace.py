@@ -128,7 +128,7 @@ class WorkspaceStage(GentooStage):
             "distfiles",
             f"packages/{self.settings.variant}",
             f"binhost/{self.settings.variant}",
-            f"kernels/{self.settings.libc}-{self.settings.init}",
+            "kernels",
         ):
             (self.settings.cache / relative).mkdir(parents=True, exist_ok=True)
         lock = (self.settings.cache / "python-build.lock").open("a")

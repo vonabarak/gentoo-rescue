@@ -135,10 +135,11 @@ options, boot drivers, and SquashFS/OverlayFS support before publication.
 The configuration starts from Gentoo's 6.18 amd64 distribution kernel and
 enables drivers also found in the LiveCD, including Cadence USB3 PCI and GPIB.
 
-The build requires a Corvus Python package whose `KernelStage` accepts the
-`cache_prefix` argument. Rescue archives are stored in `kernels/glibc-systemd` under
-the shared cache with filenames beginning with `gentoo-rescue-`. The filename
-includes the source version and the configuration SHA-256.
+Kernel archives are stored in `kernels/` under the shared cache. They use the
+`gentoo-rescue` prefix for the hardware kernel and `corvus-vm` for the VM kernel.
+Filenames include the source version and the configuration SHA-256. The first
+build of each matching kernel populates the shared cache. Older archives stay
+in their original directories for older builds.
 
 In `recipes/gentoo-rescue/`, `build.py` composes the stages in `rescue_stages.py` with the shared builder
 stages. The bundle includes the recipe-local module. The YAML uploads

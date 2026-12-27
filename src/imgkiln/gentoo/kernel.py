@@ -1,4 +1,4 @@
-"""Compile and cache kernels for the target Gentoo flavor."""
+"""Compile and cache kernels for Gentoo images."""
 
 import hashlib
 import os
@@ -18,14 +18,14 @@ from .settings import Settings
 class KernelStage(GentooStage):
     """Build Gentoo kernel sources and install the kernel and modules in the image.
 
-    Reuse archives keyed by flavor, source revision, and configuration digest.
+    Reuse archives keyed by kernel name, source revision, and configuration digest.
     Kernel compilation and source package installation run in the builder VM.
     """
 
     requires = frozenset({"system"})
     produces = frozenset({"kernel"})
 
-    def __init__(self, settings: Settings, *, cache_prefix: str = "kernel"):
+    def __init__(self, settings: Settings, *, cache_prefix: str = "corvus-vm"):
         super().__init__(settings)
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", cache_prefix):
             raise ValueError("Invalid kernel cache prefix")
@@ -54,7 +54,6 @@ class KernelStage(GentooStage):
         archive = (
             self.settings.cache
             / "kernels"
-            / f"{self.settings.libc}-{self.settings.init}"
             / f"{self.cache_prefix}-{version}-{digest}.tar.gz"
         )
         if archive.is_file():
